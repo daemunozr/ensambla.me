@@ -3,8 +3,8 @@
 Tienda online de componentes de PC con asistente de armado guiado por compatibilidad.
 Frontend React + Vite que consume una API REST Spring Boot con MariaDB (sección 11).
 Duoc UC · DSY1104 Desarrollo Fullstack II · Evaluación 3.
-ERS rev. 3.3 (19-11-2026), Daniel Muñoz. La versión formal IEEE 830 (`ERS - Ensambla.me.docx`) es un
-entregable aparte (sección 12.1).
+ERS rev. 4.0 (22-11-2026), Daniel Muñoz. La versión formal IEEE 830 (`ERS - Ensambla.me.docx`, en la raíz) es
+un entregable aparte (sección 12.1).
 
 ## Índice
 
