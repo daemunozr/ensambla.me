@@ -73,7 +73,8 @@ public class JwtService {
                 .claim("tipo", tipo)
                 .issuedAt(ahora)
                 .expiration(new Date(ahora.getTime() + vida.toMillis()))
-                .signWith(clave)
+                // Sin el algoritmo, jjwt elige HS384 o HS512 segun el largo de la clave.
+                .signWith(clave, Jwts.SIG.HS256)
                 .compact();
     }
 

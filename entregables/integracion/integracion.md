@@ -193,7 +193,7 @@ cargó (sección 6).
   acortados):
 
 ```json
-{ "accessToken": "eyJhbGciOiJIUzM4NCJ9...", "refreshToken": "eyJhbGciOiJIUzM4NCJ9...",
+{ "accessToken": "eyJhbGciOiJIUzI1NiJ9...", "refreshToken": "eyJhbGciOiJIUzI1NiJ9...",
   "tipo": "Bearer", "expiraEn": 900, "run": "123456785", "nombre": "Camila", "rol": "CLIENTE" }
 ```
 
@@ -224,7 +224,7 @@ cargó (sección 6).
 
 - **Descripción:** canjea un token de renovación por un token de acceso nuevo y otro de renovación.
 - **Método HTTP:** `POST`
-- **Datos de entrada:** `{ "refreshToken": "eyJhbGciOiJIUzM4NCJ9..." }`
+- **Datos de entrada:** `{ "refreshToken": "eyJhbGciOiJIUzI1NiJ9..." }`
 - **Respuesta:** `200` (tokens nuevos), `400` (falta el token), `401` (token inválido, vencido o que no es
   de renovación).
 - **Autenticación:** No (pública).
@@ -496,9 +496,9 @@ cargó (sección 6).
 - **Sin estado.** La API no guarda sesiones: cada petición trae su token. El filtro `JwtAuthFilter` lee la
   cabecera `Authorization: Bearer <token>`, verifica la firma y la vigencia, y deja al usuario autenticado
   con su rol. Las reglas de acceso están todas en `SeguridadConfig`.
-- **Dos tokens.** El de acceso dura 15 minutos y el de renovación 7 días. Ambos son JWT firmados con HMAC
-  (con la clave de desarrollo, HS384) y llevan el correo (`sub`), el RUN, el rol, el tipo (`acceso` o
-  `renovacion`) y el vencimiento. El tipo impide usar uno en lugar del otro.
+- **Dos tokens.** El de acceso dura 15 minutos y el de renovación 7 días. Ambos son JWT firmados con
+  HS256 (HMAC con SHA-256) y llevan el correo (`sub`), el RUN, el rol, el tipo (`acceso` o `renovacion`)
+  y el vencimiento. El tipo impide usar uno en lugar del otro.
 - **401 frente a 403.** Sin token, o con un token alterado, vencido o del tipo equivocado, la API responde
   401, también en las rutas públicas. Con un rol sin permiso responde 403.
 - **Identidad desde el token.** La cuenta de una compra o de una consulta de boletas sale siempre del
@@ -615,7 +615,7 @@ cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin 
 
 ## 7.1 Pruebas automatizadas
 
-**Backend: 143 pruebas, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc; corrida
+**Backend: 144 pruebas, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc; corrida
 del 22-11-2026). No usan MariaDB: las de servicio simulan los repositorios y las que arrancan la
 aplicación completa usan H2 en memoria.
 
@@ -626,7 +626,7 @@ aplicación completa usan H2 en memoria.
 | `ProductoControllerTest` | 7 | Productos por HTTP: 201, 204, 400 por campo y por JSON mal formado, 404 y 409 |
 | `RutasVersionadasTest` | 8 | Cada recurso responde en `/api/v1` y la ruta sin versión ya no existe |
 | `ResponseEntityHandlerTest` | 6 | Cada excepción se convierte en su `ErrorResponse` |
-| `JwtServiceTest` | 9 | Tokens de acceso y renovación: tipo, vencimiento, firma alterada, otra clave |
+| `JwtServiceTest` | 10 | Tokens de acceso y renovación: tipo, vencimiento, firma HS256, firma alterada, otra clave |
 | `SeguridadWebTest` | 15 | Las rutas con el filtro de seguridad real: 200, 401 y 403 según el rol |
 | `AuthServiceTest` | 8 | Credenciales, mismo error para correo o contraseña, registro siempre Cliente, renovación |
 | `BoletaServiceTest` | 20 | Precio congelado con descuento, envío, IVA, stock, correlativo y transacción sin cambios si falla |
@@ -767,7 +767,7 @@ ella (la última fila, con Docker). Cada flujo se comprobó en la interfaz y en 
 La API expone el CRUD de categorías, productos y usuarios, la compra y la consulta de boletas, y la
 autenticación, todo versionado en `/api/v1` y documentado en Swagger. El frontend la consume a través de
 una sola capa de servicios que agrega el token, renueva la sesión y convierte los errores, y guarda los
-datos en memoria para que la navegación no dependa de la red. Las 143 pruebas del backend, las 853 del
+datos en memoria para que la navegación no dependa de la red. Las 144 pruebas del backend, las 853 del
 frontend y las 33 peticiones de la sección 7.2 confirman que la comunicación funciona, incluidos los
 casos de error.
 

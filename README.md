@@ -660,7 +660,7 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | **Total**                                |   **90** | **853** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,1 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 143 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 144 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -888,7 +888,7 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: update` modifica las tablas solo en desarrollo; no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 143 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 144 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
   no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta.

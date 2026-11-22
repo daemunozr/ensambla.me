@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import cl.duoc.ensamblame.exception.TokenInvalidoException;
 import cl.duoc.ensamblame.model.TipoUsuario;
 import cl.duoc.ensamblame.model.Usuario;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class JwtServiceTest {
@@ -64,6 +67,18 @@ class JwtServiceTest {
         String alterado = token.substring(0, medio) + otro + token.substring(medio + 1);
 
         assertThrows(TokenInvalidoException.class, () -> servicio.leerAcceso(alterado));
+    }
+
+    @Test
+    void laFirmaEsSiempreHs256AunqueLaClaveSeaLarga() {
+        // Sin indicarle el algoritmo, jjwt elige HS384 o HS512 cuando la clave mide 48 o 64 bytes o mas.
+        for (String secreto : List.of(SECRETO, SECRETO + SECRETO)) {
+            String token = new JwtService(secreto, 15, 7).generarAcceso(camila());
+            String cabecera = new String(Base64.getUrlDecoder().decode(token.substring(0, token.indexOf('.'))),
+                    StandardCharsets.UTF_8);
+
+            assertEquals("{\"alg\":\"HS256\"}", cabecera);
+        }
     }
 
     @Test
