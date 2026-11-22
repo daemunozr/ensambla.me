@@ -1095,3 +1095,33 @@ Se corrigieron estos hallazgos, cada uno con sus pruebas:
 Siguen como limitaciones conocidas (sección 11.5 y 12.3): tokens no revocables, sin límite de intentos de
 login, cambio de rol efectivo al renovar el token, `ddl-auto: update` sin migraciones y el correlativo
 calculado al leer la última boleta.
+
+### 12.10 Auditoría (19-11-2026)
+
+Revisión del proyecto contra este README y el enunciado de la Evaluación 3 (instrucciones, rúbrica y
+plantillas de los anexos). Se volvieron a correr las pruebas, el lint y el build, y se probó la API con H2 y
+`curl` (roles, tokens, CORS, compra y validaciones). Se corrigieron estos hallazgos, cada uno con sus pruebas
+y en su propio commit:
+
+| Hallazgo | Prioridad | Corrección |
+|---|---|---|
+| `/login?destino=/%5Cotro.com` (o con un tabulador, `/%09/otro.com`) pasaba el filtro de `destinoSeguro`, y después del login el navegador terminaba en otro sitio: una redirección abierta que contradecía RNF-02.3 | Alta | `destinoSeguro` resuelve el destino con `new URL` contra el origen del sitio y solo lo acepta si coincide (`context/sesion.js`) |
+| Logística veía «Mis compras» en el encabezado y podía abrir `/mis-compras`, aunque el enunciado pide que el Vendedor no vea otros accesos | Media | `ROLES_CON_COMPRAS` (Cliente y Administrador) en las rutas, el encabezado y la confirmación de pago (`context/sesion.js`, `App.jsx`) |
+| Editar un usuario desde el panel obligaba a escribirle una contraseña nueva: cambiarle la dirección le reemplazaba la clave | Media | La contraseña es obligatoria solo al crear; al editar, sin ella se conserva (`UsuarioRequest`, `UsuarioService`, `FormularioUsuario.jsx`) |
+| Una prueba de `DatosProvider` fallaba a veces con carga: leía los datos antes de que corriera su `useEffect` | Media | El lector de la prueba usa `useLayoutEffect`. Forzando el peor orden de temporizadores, antes fallaban 6 de las 14 pruebas del archivo; ahora ninguna |
+| La API truncaba los enteros con decimales (descuento 15.7 → 15), respondía 409 a un precio que no cabía en la columna, aceptaba una contraseña nueva igual a la actual y dejaba dar o quitar el paso del asistente a una categoría | Baja | `accept-float-as-int: false` en `application.yml`; `@Digits(10, 2)` en el precio, también validado en `FormularioProducto.jsx`; 400 en `UsuarioService.actualizarPerfil`; `CategoriaRequest` sin `orden` (sección 11.5) |
+| Las pruebas de `FormularioProducto` revisaban la URL y el producto guardado sin esperar la navegación (1 fallo en 16 corridas con carga) | Baja | Esperan con `waitFor` y `findByRole`, como las de usuarios y categorías |
+| El aviso al eliminar un producto decía que las órdenes conservan su detalle, pero un producto con órdenes ya no se puede eliminar | Baja | Texto corregido en `pages/admin/Productos.jsx` |
+
+También se corrigió el README:
+- La ruta sin versión responde 401 sin token y 404 con token (11.4).
+- Agregar un carácter al final del JWT no lo invalida; para la demo se altera uno del medio (11.4).
+- IE3.2.2 depende del Documento APIs e Integración (12.2).
+- Al «punto a mejorar» de 3.5 le faltaban tres componentes.
+- La sección 9 justifica los accesos de Logística y explica que un producto creado desde el panel no tiene
+  compatibilidad en el asistente.
+- Se actualizaron las cifras de pruebas (853 del frontend y 143 del backend) y de cobertura.
+
+Fuera del código siguen pendientes los documentos de la sección 12.1, y falta confirmar con el docente si
+sirven los enlaces a las carpetas `frontend/` y `backend/` de este único repositorio, ya que el enunciado pide
+uno para cada proyecto.
