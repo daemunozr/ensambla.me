@@ -920,6 +920,17 @@ apartado resume cómo se cumple cada indicador; la sección 11 describe la API e
 - Presentación de 15 min por equipo con demostración integrada, más 5 min de preguntas. La defensa es
   individual: cada integrante responde sobre el código y sus cambios en GitHub.
 
+Los documentos generados se rehacen con el script de su carpeta, que deja el resultado en `salida/` (no se
+versiona). Requieren LibreOffice con su módulo `uno` de Python y, los `.docx`, pandoc 3.
+
+| Documento | Carpeta y comando | Estado |
+|---|---|---|
+| ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.0, al día con la Evaluación 3 |
+| APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Generado; faltan los 11 pantallazos de `PANTALLAZOS.md` |
+| Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada: los 23 endpoints sobre la plantilla del curso |
+| Manual de usuario (Anexo 4) | — | Pendiente |
+| Proyectos comprimidos | — | Pendientes |
+
 ### 12.2 Estado frente a la rúbrica
 
 | Indicador | Peso | Hoy | Falta |

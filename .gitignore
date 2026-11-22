@@ -27,6 +27,10 @@ info/
 
 # Documentos generados de los entregables (se rehacen con generar.sh)
 entregables/*/salida/
+# Las plantillas de los anexos se versionan aunque arriba se ignoren los .xlsx
+!entregables/*/plantilla-*.xlsx
+# Cache de los scripts de Python de los entregables
+__pycache__/
 
 # Configuracion local de docker compose (la plantilla es .env.example)
 .env
