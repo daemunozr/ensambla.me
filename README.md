@@ -41,8 +41,9 @@ npm run build      # salida en dist/
 npm run lint
 ```
 
-También se puede servir compilada con Docker, sin tener Node instalado: `docker compose up -d --build`
-en `frontend/` (http://localhost:8081). El contenedor compila y arranca sin las otras partes, pero la tienda
+Para levantar todo el sistema (base, API y tienda) con Docker basta `docker compose up -d --build` en la
+raíz del repositorio (ver [11.2](#112-cómo-ejecutarlo)). La tienda también se puede servir sola, compilada
+con Docker y sin tener Node instalado: `docker compose up -d --build` en `frontend/` (http://localhost:8081). El contenedor compila y arranca sin las otras partes, pero la tienda
 necesita la API en marcha: sin ella muestra «No pudimos cargar la tienda» con un botón para reintentar
 (ver [11.2](#112-cómo-ejecutarlo)).
 
@@ -729,6 +730,17 @@ orden. El backend llega a la base por el host (`host.docker.internal` y el puert
 | `database/` | MariaDB 11.8 | `docker compose up -d` | `localhost:3307` | `DB_PORT` |
 | `backend/` | API Spring Boot (`Dockerfile` propio) | `docker compose up -d --build` | http://localhost:8080 (Swagger UI en `/swagger-ui.html`) | `API_PORT` |
 | `frontend/` | React compilado y servido con nginx | `docker compose up -d --build` | http://localhost:8081 | `WEB_PORT`, `VITE_API_URL` |
+
+**Todo junto.** El `docker-compose.yml` de la raíz levanta las tres partes con un solo comando:
+`docker compose up -d --build` (tienda en http://localhost:8081). Cada servicio reutiliza (`extends`) el
+archivo de su carpeta, así que la imagen, los puertos y los healthcheck no se repiten. Lo que agrega es lo
+que une las partes: una red interna en la que el backend llega a la base por su nombre de servicio
+(`mariadb:3306`, sin pasar por el host) y un orden de arranque con `depends_on`. La API espera a que la base
+esté «healthy» y la tienda espera a la API. `docker compose ps` muestra el estado de los tres servicios y
+`docker compose down` los detiene. Las variables se cambian en un `.env` en la raíz (ver `.env.example`):
+los `.env` de cada carpeta solo se usan al levantar esa parte sola. Se usa uno de los dos modos, no ambos a
+la vez, porque publican los mismos puertos. El volumen de la base es otro (`ensamblame_mariadb_data`), así
+que los datos no se comparten con los de `database/` levantada sola.
 
 Los puertos son poco comunes a propósito (la base usa 3307 y no 3306). Para cambiar un puerto o una
 credencial, se copia el `.env.example` de la carpeta como `.env` (no se versiona). Si se cambia

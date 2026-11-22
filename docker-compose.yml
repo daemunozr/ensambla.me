@@ -1,0 +1,47 @@
+# Levanta todo el sistema con un solo comando: base de datos, API y tienda. Cada servicio reutiliza
+# (extends) el docker-compose.yml de su carpeta, asi que la imagen, los puertos y los healthcheck
+# se definen en un solo lugar. Aqui solo se agrega lo que une las partes: una red interna y el
+# orden de arranque.
+#
+#   docker compose up -d --build    construye las imagenes y levanta todo (http://localhost:8081)
+#   docker compose ps               estado de los tres servicios (deben quedar "healthy")
+#   docker compose logs -f backend  registro de la API
+#   docker compose down             lo detiene (los datos quedan en el volumen)
+#   docker compose down -v          lo detiene y borra los datos
+#
+# Usa este archivo o los de cada carpeta, no ambos a la vez: publican los mismos puertos. Las
+# variables se leen del .env de esta carpeta (ver .env.example), no del de cada componente.
+name: ensamblame
+services:
+  mariadb:
+    extends:
+      file: database/docker-compose.yml
+      service: mariadb
+
+  backend:
+    extends:
+      file: backend/docker-compose.yml
+      service: backend
+    environment:
+      # Dentro de la red de Compose la base se llama por su servicio y escucha en su puerto interno,
+      # sin pasar por el host como cuando el backend se levanta solo.
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+    depends_on:
+      mariadb:
+        # La API arranca cuando la base ya acepta conexiones.
+        condition: service_healthy
+
+  frontend:
+    extends:
+      file: frontend/docker-compose.yml
+      service: frontend
+    depends_on:
+      backend:
+        # La tienda carga el catalogo al abrirse: se espera a que la API responda.
+        condition: service_healthy
+
+volumes:
+  # Volumen propio de este proyecto (ensamblame_mariadb_data): no comparte datos con el que crea
+  # database/ cuando se levanta sola.
+  mariadb_data:
