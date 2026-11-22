@@ -909,8 +909,9 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 
 Evaluación Parcial N° 3 (DSY1104, 40 % de la nota final): integrar un backend Spring Boot con la base
 de datos, exponer una API REST documentada en Swagger, asegurarla con roles y JWT, y conectarla con el
-frontend. Todo el código está hecho (tabla 12.2); solo faltan los documentos de la sección 12.1. Este
-apartado resume cómo se cumple cada indicador; la sección 11 describe la API en detalle.
+frontend. Todo el código está hecho (tabla 12.2) y los documentos de la sección 12.1 están generados; solo
+faltan sus pantallazos a mano y separar el repositorio en uno de frontend y otro de backend. Este apartado
+resume cómo se cumple cada indicador; la sección 11 describe la API en detalle.
 
 ### 12.1 Entregables y presentación
 
@@ -933,7 +934,7 @@ cómo).
 | APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Generado; faltan los 11 pantallazos de `PANTALLAZOS.md` |
 | Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada: los 23 endpoints sobre la plantilla del curso |
 | Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Generado con 42 capturas automáticas; falta el pantallazo de Docker de `PANTALLAZOS.md` |
-| Proyectos comprimidos | — | Pendientes |
+| Proyectos comprimidos | `entregables/comprimir.sh`, deja los `.zip` en `entregables/comprimidos/` | Se arman desde el último commit: `ensamblame-frontend.zip` y `ensamblame-backend.zip` (con `database/`) |
 
 ### 12.2 Estado frente a la rúbrica
 
@@ -1074,7 +1075,7 @@ que la configuración real de Jackson rechace un entero con decimales.
 6. ~~Pruebas.~~ Hechas.
 7. ~~Integración del frontend con la API.~~ Hecha (12.8), con `PUT /usuarios/me` para el perfil.
 8. ~~Auditoría del código y del README.~~ Hecha (12.9), y una segunda contra el enunciado y la rúbrica (12.10).
-9. Documentos de la sección 12.1.
+9. ~~Documentos de la sección 12.1.~~ Generados; faltan los pantallazos que se toman a mano.
 
 ### 12.8 Integración del frontend con la API
 
