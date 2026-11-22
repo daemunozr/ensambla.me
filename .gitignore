@@ -25,5 +25,8 @@ target/
 docs/
 info/
 
+# Documentos generados de los entregables (se rehacen con generar.sh)
+entregables/*/salida/
+
 # Configuracion local de docker compose (la plantilla es .env.example)
 .env

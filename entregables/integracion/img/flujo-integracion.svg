@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="980" viewBox="0 0 920 980" font-family="Liberation Sans, Arial, sans-serif">
+  <!-- Recorrido de una peticion desde la interfaz hasta MariaDB y de vuelta. -->
+  <defs>
+    <style>
+      .grupo { fill: none; stroke-width: 2; stroke-dasharray: 8 5; }
+      .etiqueta { font-size: 15px; font-weight: bold; }
+      .capa { stroke-width: 1.5; }
+      .nombre { fill: #1a1a1a; font-size: 16px; font-weight: bold; }
+      .detalle { fill: #333333; font-size: 13.5px; }
+      .flecha { stroke: #333333; stroke-width: 2; fill: none; marker-end: url(#punta); }
+      .vuelta { stroke: #2e7d32; stroke-width: 2.5; fill: none; marker-end: url(#punta-verde); }
+      .texto-flecha { fill: #1a1a1a; font-size: 14px; font-weight: bold; }
+      .texto-vuelta { fill: #2e7d32; font-size: 14px; font-weight: bold; }
+    </style>
+    <marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#333333"/>
+    </marker>
+    <marker id="punta-verde" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2e7d32"/>
+    </marker>
+  </defs>
+  <rect width="920" height="980" fill="#ffffff"/>
+
+  <!-- Frontend -->
+  <rect class="grupo" x="40" y="30" width="810" height="378" rx="10" stroke="#1f4e79"/>
+  <text class="etiqueta" x="56" y="22" fill="#1f4e79">Frontend: React 19 + Vite, en el navegador</text>
+  <g fill="#e8f0f8" stroke="#1f4e79">
+    <rect class="capa" x="70" y="50" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="122" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="194" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="266" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="338" width="750" height="54" rx="6"/>
+  </g>
+  <text class="nombre" x="84" y="72">Páginas y componentes</text>
+  <text class="detalle" x="84" y="93">Catálogo, ficha, carrito, checkout, Mis compras, perfil y panel de administración</text>
+  <text class="nombre" x="84" y="144">Contextos (context/)</text>
+  <text class="detalle" x="84" y="165">SesionProvider guarda la sesión; DatosProvider carga los datos y avisa cada cambio a la interfaz</text>
+  <text class="nombre" x="84" y="216">Copia en memoria (data/datos.js)</text>
+  <text class="detalle" x="84" y="237">Catálogo, boletas y usuarios ya cargados: la interfaz los lee sin esperar a la red</text>
+  <text class="nombre" x="84" y="288">Adaptadores (services/adaptadores.js)</text>
+  <text class="detalle" x="84" y="309">Traducen entre la forma de la interfaz y la de la API ("" ↔ null, detalles ↔ ítems)</text>
+  <text class="nombre" x="84" y="360">Cliente HTTP (services/api.js y recursos.js)</text>
+  <text class="detalle" x="84" y="381">fetch con el token, una sola renovación ante un 401 y errores como { ok, estado, mensaje }</text>
+  <g>
+    <path class="flecha" d="M445 104 V121"/>
+    <path class="flecha" d="M445 176 V193"/>
+    <path class="flecha" d="M445 248 V265"/>
+    <path class="flecha" d="M445 320 V337"/>
+  </g>
+
+  <!-- HTTP -->
+  <path class="flecha" d="M445 410 V468"/>
+  <text class="texto-flecha" x="460" y="436">HTTP + JSON · Authorization: Bearer &lt;token&gt;</text>
+  <text class="detalle" x="460" y="456">URL base: http://localhost:8080/api/v1</text>
+
+  <!-- Backend -->
+  <rect class="grupo" x="40" y="478" width="810" height="378" rx="10" stroke="#6a3d9a"/>
+  <text class="etiqueta" x="56" y="471" fill="#6a3d9a">Backend: API REST Spring Boot 4.1.2</text>
+  <g fill="#f1ebf7" stroke="#6a3d9a">
+    <rect class="capa" x="70" y="498" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="570" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="642" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="714" width="750" height="54" rx="6"/>
+    <rect class="capa" x="70" y="786" width="750" height="54" rx="6"/>
+  </g>
+  <text class="nombre" x="84" y="520">CORS (CorsConfig)</text>
+  <text class="detalle" x="84" y="541">Solo acepta los orígenes del frontend: localhost:5173 (Vite) y localhost:8081 (Docker)</text>
+  <text class="nombre" x="84" y="592">Seguridad (JwtAuthFilter y SeguridadConfig)</text>
+  <text class="detalle" x="84" y="613">Verifica la firma y la vigencia del token y el rol que pide la ruta: si no, 401 o 403</text>
+  <text class="nombre" x="84" y="664">Controladores (controller/)</text>
+  <text class="detalle" x="84" y="685">Validan el DTO de entrada con @Valid (si no, 400) y responden un ResponseEntity</text>
+  <text class="nombre" x="84" y="736">Servicios (service/)</text>
+  <text class="detalle" x="84" y="757">Reglas de negocio; la compra ocurre en una sola transacción (404 y 409)</text>
+  <text class="nombre" x="84" y="808">Repositorios (repository/)</text>
+  <text class="detalle" x="84" y="829">Spring Data JPA genera las consultas sobre las entidades del modelo</text>
+  <g>
+    <path class="flecha" d="M445 552 V569"/>
+    <path class="flecha" d="M445 624 V641"/>
+    <path class="flecha" d="M445 696 V713"/>
+    <path class="flecha" d="M445 768 V785"/>
+  </g>
+
+  <!-- Base de datos -->
+  <path class="flecha" d="M445 858 V898"/>
+  <rect x="70" y="900" width="750" height="60" rx="30" fill="#fdf2e3" stroke="#b45309" stroke-width="2"/>
+  <text class="nombre" x="445" y="925" text-anchor="middle">MariaDB 11.8 (carpeta database/, puerto 3307)</text>
+  <text class="detalle" x="445" y="946" text-anchor="middle">Tablas categorias, productos, usuarios, boletas y detalles_boleta</text>
+
+  <!-- Vuelta -->
+  <path class="vuelta" d="M820 930 H880 V77 H822"/>
+  <text class="texto-vuelta" transform="translate(902 500) rotate(-90)" text-anchor="middle">Respuesta: JSON del DTO o ErrorResponse { estado, mensaje, errores }</text>
+</svg>
