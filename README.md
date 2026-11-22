@@ -921,14 +921,18 @@ apartado resume cómo se cumple cada indicador; la sección 11 describe la API e
   individual: cada integrante responde sobre el código y sus cambios en GitHub.
 
 Los documentos generados se rehacen con el script de su carpeta, que deja el resultado en `salida/` (no se
-versiona). Requieren LibreOffice con su módulo `uno` de Python y, los `.docx`, pandoc 3.
+versiona). Requieren LibreOffice con su módulo `uno` de Python y, los `.docx`, pandoc 3 y `lxml`. Los dos
+`.docx` comparten `entregables/comun/docx.sh`: toma la página de la plantilla del curso, pone un borde de
+1 px a cada imagen y no separa el rótulo de una figura de su imagen. Las capturas del manual las toma
+`entregables/manual/capturar.py` con Playwright, recorriendo la tienda en marcha (`PANTALLAZOS.md` explica
+cómo).
 
 | Documento | Carpeta y comando | Estado |
 |---|---|---|
 | ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.0, al día con la Evaluación 3 |
 | APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Generado; faltan los 11 pantallazos de `PANTALLAZOS.md` |
 | Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada: los 23 endpoints sobre la plantilla del curso |
-| Manual de usuario (Anexo 4) | — | Pendiente |
+| Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Generado con 42 capturas automáticas; falta el pantallazo de Docker de `PANTALLAZOS.md` |
 | Proyectos comprimidos | — | Pendientes |
 
 ### 12.2 Estado frente a la rúbrica
@@ -938,7 +942,7 @@ versiona). Requieren LibreOffice con su módulo `uno` de Python y, los `.docx`, 
 | IE3.1.1 Backend y base de datos | 8 % | CRUD de categorías, productos y usuarios, y boletas con detalle y compra transaccional (sección 12.3), sobre MariaDB | Nada pendiente |
 | IE3.2.1 API REST y Swagger | 8 % | Endpoints CRUD, de boletas y de auth versionados en `/api/v1/...`, documentados en Swagger UI (12.6) | Nada pendiente |
 | IE3.3.1 Autenticación JWT y roles | 6 % | Login, registro, JWT de acceso y renovación, filtro de seguridad y permisos por rol (12.5) | Nada pendiente en el backend |
-| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1), aún pendiente |
+| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): generado, faltan sus pantallazos |
 | IE3.3.2 Sesión en el frontend | 6 % | Tokens JWT en `sessionStorage`; recargar mantiene la sesión y el token se renueva solo (12.8) | Nada pendiente |
 | IE3.3.3 Restricciones en el frontend | 6 % | `RutaProtegida` según el rol de la sesión (el del token) y la API vuelve a comprobarlo (12.8) | Nada pendiente |
 
