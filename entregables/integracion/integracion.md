@@ -207,7 +207,7 @@ cargó (sección 6).
 - **Datos de entrada:**
 
 ```json
-{ "run": "187654321", "nombre": "Valentina", "apellidos": "Rojas Soto",
+{ "run": "187654327", "nombre": "Valentina", "apellidos": "Rojas Soto",
   "correo": "valentina@gmail.com", "contrasena": "clave1234", "fechaNacimiento": "2000-05-14",
   "region": "RM", "comuna": "RM-02", "direccion": "Av. Providencia 1234, depto 5" }
 ```

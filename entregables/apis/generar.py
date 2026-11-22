@@ -43,7 +43,7 @@ ENDPOINTS = [
      "Token de acceso de 15 minutos y de renovación de 7 días. El error es el mismo si falla el correo o la "
      "contraseña."),
     ("POST", "/v1/auth/registro", "Registra una cuenta de cliente",
-     '{"run": "187654321", "nombre": "Valentina", "apellidos": "Rojas Soto", "correo": "valentina@gmail.com", '
+     '{"run": "187654327", "nombre": "Valentina", "apellidos": "Rojas Soto", "correo": "valentina@gmail.com", '
      '"contrasena": "clave1234", "fechaNacimiento": "2000-05-14", "region": "RM", "comuna": "RM-02", '
      '"direccion": "Av. Providencia 1234"}',
      "201: Creado, 400: Datos inválidos, 409: RUN o correo ya registrados",
