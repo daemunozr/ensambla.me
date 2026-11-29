@@ -39,7 +39,7 @@ import tools.jackson.databind.ObjectMapper;
 class SwaggerTest {
 
     private static final List<String> RUTAS = List.of(
-            "/api/v1/auth/login", "/api/v1/auth/registro", "/api/v1/auth/refresh",
+            "/api/v1/auth/login", "/api/v1/auth/registro", "/api/v1/auth/refresh", "/api/v1/auth/logout",
             "/api/v1/categorias", "/api/v1/categorias/{codigo}",
             "/api/v1/comunas",
             "/api/v1/productos", "/api/v1/productos/{sku}",
@@ -116,6 +116,7 @@ class SwaggerTest {
         JsonNode paths = especificacion().get("paths");
         for (String[] publica : new String[][] {
                 {"/api/v1/auth/login", "post"}, {"/api/v1/auth/registro", "post"}, {"/api/v1/auth/refresh", "post"},
+                {"/api/v1/auth/logout", "post"},
                 {"/api/v1/categorias", "get"}, {"/api/v1/comunas", "get"},
                 {"/api/v1/productos", "get"}, {"/api/v1/productos/{sku}", "get"}}) {
             JsonNode operacion = paths.get(publica[0]).get(publica[1]);

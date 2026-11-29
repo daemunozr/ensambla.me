@@ -142,6 +142,39 @@ describe("SesionProvider", () => {
 		expect(window.sessionStorage.getItem("sesion")).toBeNull();
 	});
 
+	it("cerrar avisa a la API con el token de renovacion para revocar la sesion", async () => {
+		const { result } = renderHook(() => useSesion(), { wrapper: envolver });
+		await iniciarCamila(result);
+		llamadas.length = 0;
+
+		act(() => result.current.cerrar());
+
+		await waitFor(() => expect(llamadas.map((l) => `${l.metodo} ${l.ruta}`)).toEqual(["POST /auth/logout"]));
+		expect(llamadas[0].cuerpo).toEqual({ refreshToken: "REFRESH|CLIENTE:123456785" });
+		// A /auth no se le manda el Bearer: el logout no depende del token de acceso.
+		expect(llamadas[0].autorizacion).toBeNull();
+	});
+
+	it("cerrar cierra la sesion local aunque la API no responda", async () => {
+		const { result } = renderHook(() => useSesion(), { wrapper: envolver });
+		await iniciarCamila(result);
+		vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("sin red"); }));
+
+		act(() => result.current.cerrar());
+
+		expect(result.current.sesion).toBeNull();
+		expect(window.sessionStorage.getItem("sesion")).toBeNull();
+	});
+
+	it("cerrar sin sesion no llama a la API", async () => {
+		const { result } = renderHook(() => useSesion(), { wrapper: envolver });
+		llamadas.length = 0;
+
+		act(() => result.current.cerrar());
+
+		expect(llamadas).toEqual([]);
+	});
+
 	it("cerrar no toca el carrito", async () => {
 		window.localStorage.setItem("carrito", "[]");
 		const { result } = renderHook(() => useSesion(), { wrapper: envolver });

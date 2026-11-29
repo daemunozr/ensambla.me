@@ -52,6 +52,27 @@ class EsquemaTest {
         assertThat(largoDe("detalles_boleta", "producto_sku")).isEqualTo(largoDe("productos", "sku")).isEqualTo(50);
     }
 
+    @Test
+    void laSesionApuntaAUnaCuentaConLaMismaMedidaYSeBorraConEllaEnCascada() {
+        assertThat(largoDe("sesiones", "usuario_run")).isEqualTo(largoDe("usuarios", "run")).isEqualTo(9);
+        jdbc.update("""
+                insert into usuarios (run, nombre, apellidos, correo, contrasena, comuna_codigo, direccion, tipo_usuario)
+                values ('222222222', 'Eva', 'Rios Paz', 'eva@gmail.com', 'x', 'nunoa', 'Calle 1', 'CLIENTE')""");
+        jdbc.update("insert into sesiones (id, usuario_run, jti_actual, expira_en) values ('s-1', '222222222', 'j-1', now())");
+
+        // Una cuenta con sesiones activas se puede eliminar: la base borra las sesiones, no las deja huerfanas.
+        jdbc.update("delete from usuarios where run = '222222222'");
+
+        assertThat(jdbc.queryForObject("select count(*) from sesiones where id = 's-1'", Integer.class)).isZero();
+    }
+
+    @Test
+    void unaSesionNoPuedeApuntarAUnaCuentaQueNoExiste() {
+        assertThatThrownBy(() -> jdbc.update(
+                "insert into sesiones (id, usuario_run, jti_actual, expira_en) values ('s-2', '999999999', 'j-2', now())"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
     static Stream<Arguments> escriturasQueLaBaseDebeRechazar() {
         String producto = " where sku = 'CPU-R5-7600'";
         String detalle = " where boleta_numero = 'ORD-2026-0001' and producto_sku = 'CPU-R5-7600'";

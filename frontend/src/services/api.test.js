@@ -173,6 +173,23 @@ describe("cliente HTTP", () => {
 			expect(sesionGuardada()).toMatchObject({ accessToken: "acceso-2", refreshToken: "renovacion-2", run: "123456785", nombre: "Camila" });
 		});
 
+		it("la renovacion siguiente manda el token de renovacion nuevo: cada uno sirve una sola vez", async () => {
+			iniciarSesion();
+			const fetchMock = responder(
+				json(401, {}), renovado(), json(200, []),
+				json(401, {}), json(200, { accessToken: "acceso-3", refreshToken: "renovacion-3", rol: "CLIENTE" }), json(200, []),
+			);
+
+			await obtener("/boletas");
+			await obtener("/boletas");
+
+			const enviados = fetchMock.mock.calls
+				.filter((c) => c[0].endsWith("/auth/refresh"))
+				.map((c) => JSON.parse(c[1].body).refreshToken);
+			expect(enviados).toEqual(["renovacion-1", "renovacion-2"]);
+			expect(sesionGuardada().refreshToken).toBe("renovacion-3");
+		});
+
 		it("si no se puede renovar termina la sesion y avisa", async () => {
 			iniciarSesion();
 			const alExpirar = vi.fn();

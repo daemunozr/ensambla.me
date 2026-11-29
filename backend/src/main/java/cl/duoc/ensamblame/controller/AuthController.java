@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Rutas publicas para entrar al sistema: iniciar sesion, registrarse y renovar el token. */
-@Tag(name = "Autenticacion", description = "Iniciar sesion, registrarse y renovar el token. Rutas publicas.")
+/** Rutas publicas para entrar al sistema: iniciar sesion, registrarse, renovar el token y cerrar la sesion. */
+@Tag(name = "Autenticacion", description = "Iniciar sesion, registrarse, renovar el token y cerrar la sesion. Rutas publicas.")
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -51,12 +51,22 @@ public class AuthController {
     }
 
     @Operation(summary = "Renueva los tokens",
-            description = "Canjea un token de renovacion por un token de acceso nuevo y otro de renovacion. El rol se lee de nuevo de la base. Un token de acceso no sirve aqui.")
+            description = "Canjea un token de renovacion por un token de acceso nuevo y otro de renovacion. Cada token de renovacion sirve una sola vez: hay que guardar el que llega en la respuesta. Si se presenta uno que ya se uso, la sesion entera se cierra. El rol se lee de nuevo de la base. Un token de acceso no sirve aqui.")
     @ApiResponse(responseCode = "200", description = "Tokens nuevos")
     @ApiResponse(responseCode = "400", description = "Falta el token de renovacion")
-    @ApiResponse(responseCode = "401", description = "El token es invalido, esta vencido o no es de renovacion")
+    @ApiResponse(responseCode = "401", description = "El token es invalido, esta vencido, no es de renovacion, ya se uso o su sesion se cerro")
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest request) {
         return ResponseEntity.ok(authService.refresh(request));
+    }
+
+    @Operation(summary = "Cierra la sesion",
+            description = "Revoca la sesion del token de renovacion: con ese token ya no se pueden pedir tokens nuevos. Responde 204 aunque el token ya no sirviera. El token de acceso en curso sigue valiendo hasta que vence (15 min).")
+    @ApiResponse(responseCode = "204", description = "Sesion cerrada")
+    @ApiResponse(responseCode = "400", description = "Falta el token de renovacion")
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
+        authService.logout(request);
+        return ResponseEntity.noContent().build();
     }
 }

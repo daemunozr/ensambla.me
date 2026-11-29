@@ -1,9 +1,12 @@
 package cl.duoc.ensamblame.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,10 +17,13 @@ import cl.duoc.ensamblame.dto.request.RegistroRequest;
 import cl.duoc.ensamblame.dto.request.UsuarioRequest;
 import cl.duoc.ensamblame.dto.response.TokenResponse;
 import cl.duoc.ensamblame.exception.TokenInvalidoException;
+import cl.duoc.ensamblame.model.Sesion;
 import cl.duoc.ensamblame.model.TipoUsuario;
 import cl.duoc.ensamblame.model.Usuario;
+import cl.duoc.ensamblame.repository.SesionRepository;
 import cl.duoc.ensamblame.repository.UsuarioRepository;
 import cl.duoc.ensamblame.security.JwtService;
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +45,9 @@ class AuthServiceTest {
     private UsuarioRepository usuarioRepository;
 
     @Mock
+    private SesionRepository sesionRepository;
+
+    @Mock
     private UsuarioService usuarioService;
 
     // El servicio de tokens es real: lo que se comprueba es que las piezas encajen.
@@ -48,7 +57,14 @@ class AuthServiceTest {
 
     @BeforeEach
     void preparar() {
-        servicio = new AuthService(authenticationManager, usuarioRepository, usuarioService, jwtService);
+        servicio = new AuthService(authenticationManager, usuarioRepository, sesionRepository, usuarioService, jwtService);
+    }
+
+    // La sesion que el login guardo, tal como la dejaria la base.
+    private Sesion sesionGuardada() {
+        ArgumentCaptor<Sesion> sesion = ArgumentCaptor.forClass(Sesion.class);
+        verify(sesionRepository).save(sesion.capture());
+        return sesion.getValue();
     }
 
     private Usuario usuario(TipoUsuario rol) {
@@ -74,6 +90,32 @@ class AuthServiceTest {
         assertEquals(TipoUsuario.CLIENTE, respuesta.rol());
         assertEquals("123456785", jwtService.leerAcceso(respuesta.accessToken()).run());
         assertEquals("123456785", jwtService.leerRenovacion(respuesta.refreshToken()).run());
+    }
+
+    @Test
+    void elLoginAbreUnaSesionConElTokenDeRenovacionVigente() {
+        when(authenticationManager.authenticate(any())).thenReturn(org.mockito.Mockito.mock(Authentication.class));
+        when(usuarioRepository.findByCorreo("camila@gmail.com")).thenReturn(Optional.of(usuario(TipoUsuario.CLIENTE)));
+
+        TokenResponse respuesta = servicio.login(new LoginRequest("camila@gmail.com", "cliente123"));
+
+        Sesion sesion = sesionGuardada();
+        JwtService.Renovacion renovacion = jwtService.leerRenovacion(respuesta.refreshToken());
+        assertEquals(sesion.getId(), renovacion.sesion());
+        assertEquals(sesion.getJtiActual(), renovacion.jti());
+        assertEquals("123456785", sesion.getUsuario().getRun());
+        assertTrue(sesion.getExpiraEn().isAfter(Instant.now().plusSeconds(6 * 24 * 3600)), "dura unos 7 dias");
+        // La limpieza no va aqui: dos logins simultaneos borrarian las mismas filas y MariaDB hace fallar a uno.
+        verify(sesionRepository, never()).purgarVencidas(any());
+    }
+
+    @Test
+    void unLoginFallidoNoAbreNingunaSesion() {
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("mal"));
+
+        assertThrows(BadCredentialsException.class, () -> servicio.login(new LoginRequest("camila@gmail.com", "mala")));
+
+        verify(sesionRepository, never()).save(any());
     }
 
     @Test
@@ -124,9 +166,14 @@ class AuthServiceTest {
         assertEquals("camila@gmail.com", creado.getValue().correo());
     }
 
+    private String renovacionDeLaSesion1() {
+        return jwtService.generarRenovacion(usuario(TipoUsuario.CLIENTE), "sesion-1", "jti-viejo");
+    }
+
     @Test
     void renovarEntregaTokensNuevosYTomaElRolActualDeLaBase() {
-        String renovacion = jwtService.generarRenovacion(usuario(TipoUsuario.CLIENTE));
+        String renovacion = renovacionDeLaSesion1();
+        when(sesionRepository.rotar(eq("sesion-1"), eq("jti-viejo"), anyString(), any(), any())).thenReturn(1);
         // Desde que se emitio el token, el administrador le cambio el rol.
         when(usuarioRepository.findById("123456785")).thenReturn(Optional.of(usuario(TipoUsuario.LOGISTICA)));
 
@@ -137,21 +184,82 @@ class AuthServiceTest {
     }
 
     @Test
+    void renovarMantieneLaSesionYCambiaElIdentificadorDelTokenVigente() {
+        String renovacion = renovacionDeLaSesion1();
+        when(sesionRepository.rotar(eq("sesion-1"), eq("jti-viejo"), anyString(), any(), any())).thenReturn(1);
+        when(usuarioRepository.findById("123456785")).thenReturn(Optional.of(usuario(TipoUsuario.CLIENTE)));
+
+        TokenResponse respuesta = servicio.refresh(new RefreshRequest(renovacion));
+
+        ArgumentCaptor<String> jtiNuevo = ArgumentCaptor.forClass(String.class);
+        verify(sesionRepository).rotar(eq("sesion-1"), eq("jti-viejo"), jtiNuevo.capture(), any(), any());
+        JwtService.Renovacion nueva = jwtService.leerRenovacion(respuesta.refreshToken());
+        assertEquals("sesion-1", nueva.sesion());
+        assertEquals(jtiNuevo.getValue(), nueva.jti());
+        assertNotEquals("jti-viejo", nueva.jti());
+        verify(sesionRepository, never()).cerrar(any());
+    }
+
+    @Test
+    void unTokenQueYaNoEsElVigenteCierraLaSesionEntera() {
+        String renovacion = renovacionDeLaSesion1();
+        // La base no cambio ninguna fila: el jti ya fue canjeado (o la sesion no existe o vencio).
+        when(sesionRepository.rotar(eq("sesion-1"), eq("jti-viejo"), anyString(), any(), any())).thenReturn(0);
+
+        TokenInvalidoException error = assertThrows(TokenInvalidoException.class,
+                () -> servicio.refresh(new RefreshRequest(renovacion)));
+
+        assertEquals("La sesion ya no es valida. Inicia sesion de nuevo.", error.getMessage());
+        verify(sesionRepository).cerrar("sesion-1");
+        verify(usuarioRepository, never()).findById(any());
+    }
+
+    @Test
     void renovarConUnTokenDeAccesoSeRechaza() {
         String acceso = jwtService.generarAcceso(usuario(TipoUsuario.CLIENTE));
 
         assertThrows(TokenInvalidoException.class, () -> servicio.refresh(new RefreshRequest(acceso)));
         verify(usuarioRepository, never()).findById(any());
+        verify(sesionRepository, never()).rotar(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void unTokenIlegibleNoTocaLaBase() {
+        assertThrows(TokenInvalidoException.class, () -> servicio.refresh(new RefreshRequest("esto-no-es-un-token")));
+
+        verify(sesionRepository, never()).rotar(any(), any(), any(), any(), any());
+        verify(sesionRepository, never()).cerrar(any());
     }
 
     @Test
     void renovarDeUnUsuarioQueYaNoExisteSeRechaza() {
-        String renovacion = jwtService.generarRenovacion(usuario(TipoUsuario.CLIENTE));
+        String renovacion = renovacionDeLaSesion1();
+        when(sesionRepository.rotar(eq("sesion-1"), eq("jti-viejo"), anyString(), any(), any())).thenReturn(1);
         when(usuarioRepository.findById("123456785")).thenReturn(Optional.empty());
 
         TokenInvalidoException error = assertThrows(TokenInvalidoException.class,
                 () -> servicio.refresh(new RefreshRequest(renovacion)));
 
-        assertTrue(error.getMessage().contains("invalido"));
+        assertTrue(error.getMessage().contains("sesion"));
+    }
+
+    @Test
+    void elLogoutCierraLaSesionDelToken() {
+        servicio.logout(new RefreshRequest(renovacionDeLaSesion1()));
+
+        verify(sesionRepository).cerrar("sesion-1");
+    }
+
+    @Test
+    void elLogoutNoFallaNiCierraNadaConUnTokenQueNoServia() {
+        String acceso = jwtService.generarAcceso(usuario(TipoUsuario.CLIENTE));
+
+        servicio.logout(new RefreshRequest("esto-no-es-un-token"));
+        servicio.logout(new RefreshRequest(acceso));
+        servicio.logout(new RefreshRequest(new JwtService(
+                "secreto-de-prueba-con-mas-de-treinta-y-dos-caracteres", 15, -1)
+                .generarRenovacion(usuario(TipoUsuario.CLIENTE), "sesion-1", "jti-viejo")));
+
+        verify(sesionRepository, never()).cerrar(any());
     }
 }

@@ -53,8 +53,12 @@ export default function SesionProvider({ children }) {
 	}, []);
 
 	const cerrar = useCallback(() => {
+		const refreshToken = leerSesion()?.refreshToken;
 		borrarSesion();
 		setSesion(null);
+		// Avisa a la API para que revoque la sesion. No se espera ni importa si falla (sin conexion, token
+		// vencido...): aqui ya se cerro, y peticion() nunca lanza.
+		if (refreshToken) api.cerrarSesionEnApi(refreshToken);
 	}, []);
 
 	/**

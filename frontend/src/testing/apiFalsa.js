@@ -227,6 +227,7 @@ function atender(metodo, ruta, cuerpo, yo) {
 			bd.usuarios.push(nuevo);
 			return respuesta(201, usuarioApi(nuevo));
 		}
+		if (id === "logout") return respuesta(204, null);
 		if (id === "refresh") {
 			const token = cuerpo.refreshToken ?? "";
 			if (!token.startsWith("REFRESH|")) return error(401, "El token es invalido o esta vencido.");

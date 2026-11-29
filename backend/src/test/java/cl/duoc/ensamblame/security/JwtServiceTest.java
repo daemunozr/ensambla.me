@@ -1,13 +1,18 @@
 package cl.duoc.ensamblame.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import cl.duoc.ensamblame.exception.TokenInvalidoException;
 import cl.duoc.ensamblame.model.TipoUsuario;
 import cl.duoc.ensamblame.model.Usuario;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
+import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -38,9 +43,49 @@ class JwtServiceTest {
 
     @Test
     void elTokenDeRenovacionNoSirveComoTokenDeAcceso() {
-        String renovacion = servicio.generarRenovacion(camila());
+        String renovacion = servicio.generarRenovacion(camila(), "sesion-1", "jti-1");
 
         assertThrows(TokenInvalidoException.class, () -> servicio.leerAcceso(renovacion));
+    }
+
+    @Test
+    void elTokenDeRenovacionTraeLaCuentaLaSesionYSuPropioIdentificador() {
+        String token = servicio.generarRenovacion(camila(), "sesion-1", "jti-1");
+
+        JwtService.Renovacion renovacion = servicio.leerRenovacion(token);
+
+        assertEquals("123456785", renovacion.run());
+        assertEquals("sesion-1", renovacion.sesion());
+        assertEquals("jti-1", renovacion.jti());
+    }
+
+    @Test
+    void dosTokensDeRenovacionEmitidosAlMismoTiempoSonDistintos() {
+        // Sin el jti, dos tokens firmados en el mismo segundo para la misma cuenta eran identicos.
+        String uno = servicio.generarRenovacion(camila(), "sesion-1", "jti-1");
+        String otro = servicio.generarRenovacion(camila(), "sesion-1", "jti-2");
+
+        assertNotEquals(uno, otro);
+    }
+
+    @Test
+    void unTokenDeRenovacionSinSesionNiIdentificadorSeRechaza() {
+        // Como los que se emitian antes de que existieran las sesiones: la firma es buena pero no sirven.
+        String antiguo = Jwts.builder()
+                .subject("camila@gmail.com")
+                .claim("run", "123456785")
+                .claim("rol", "CLIENTE")
+                .claim("tipo", "renovacion")
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRETO.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        assertThrows(TokenInvalidoException.class, () -> servicio.leerRenovacion(antiguo));
+    }
+
+    @Test
+    void informaLaVidaDelTokenDeRenovacion() {
+        assertEquals(Duration.ofDays(7), servicio.vidaRenovacion());
     }
 
     @Test

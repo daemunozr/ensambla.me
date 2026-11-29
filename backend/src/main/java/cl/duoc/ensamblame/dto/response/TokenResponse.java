@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record TokenResponse(
         @Schema(description = "Token para el encabezado Authorization: Bearer (dura 15 minutos)")
         String accessToken,
-        @Schema(description = "Token para renovar la sesion (dura 7 dias)")
+        @Schema(description = "Token para renovar la sesion (dura 7 dias y sirve una sola vez: cada renovacion entrega otro)")
         String refreshToken,
         @Schema(description = "Tipo de token", example = "Bearer")
         String tipo,

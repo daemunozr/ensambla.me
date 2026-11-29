@@ -125,6 +125,8 @@ class SeguridadWebTest {
         // Llegan al controlador (el cuerpo vacio da 400); no las corta la seguridad con 401.
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -247,7 +249,7 @@ class SeguridadWebTest {
         usuario.setTipoUsuario(TipoUsuario.ADMIN);
 
         mockMvc.perform(get("/api/v1/usuarios")
-                .header("Authorization", "Bearer " + jwtService.generarRenovacion(usuario)))
+                .header("Authorization", "Bearer " + jwtService.generarRenovacion(usuario, "sesion-1", "jti-1")))
                 .andExpect(status().isUnauthorized());
     }
 

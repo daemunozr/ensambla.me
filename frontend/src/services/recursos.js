@@ -8,6 +8,8 @@ const ruta = (...partes) => partes.map((p) => encodeURIComponent(p)).join("/");
 
 export const iniciarSesion = (correo, contrasena) => crear("/auth/login", { correo, contrasena });
 export const registrarCuenta = (datos) => crear("/auth/registro", datos);
+// Revoca la sesion en la API: con ese token de renovacion ya no se piden tokens nuevos.
+export const cerrarSesionEnApi = (refreshToken) => crear("/auth/logout", { refreshToken });
 
 export const miCuenta = () => obtener("/usuarios/me");
 export const editarMiCuenta = (datos) => reemplazar("/usuarios/me", datos);

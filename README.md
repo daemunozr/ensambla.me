@@ -449,7 +449,8 @@ Productos sin crear, editar ni eliminar. Órdenes con cliente, fecha, productos 
 número, cliente, correo o producto, y detalle en solo lectura. Ve los críticos (RF-26) y su perfil (RF-23).
 
 **RF-13 Cerrar sesión** · todos · `components/layout/Header.jsx`, `context/SesionProvider.jsx`
-Visible en toda vista con sesión; borra `sessionStorage.sesion` y redirige a la tienda. No borra el
+Visible en toda vista con sesión; borra `sessionStorage.sesion`, redirige a la tienda y avisa a la API
+(`POST /auth/logout`) para que revoque la sesión; si ese aviso falla, igual se cierra la sesión local. No borra el
 `carrito`: pertenece al navegador, no al usuario.
 
 **RF-14 Navegación** · Cliente · `components/layout/Nav.jsx`, `Aside.jsx`, `Footer.jsx`
@@ -582,7 +583,7 @@ Catálogo, ofertas, armado y carrito llevan la barra de categorías. El home del
 indicadores (productos, críticos, usuarios, órdenes) y accesos a cada mantenedor.
 
 **RNF-09 Calidad y pruebas** · `src/**/*.test.js(x)`, `vite.config.js`
-869 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
+873 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
 renderizado, props, estado y eventos, con mocks (`vi.fn`, `vi.spyOn`, `vi.mock`). `npm run coverage`
 llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `creditos.js` y `testing/`).
 
@@ -625,7 +626,7 @@ Evaluación 3:
   stock (RF-26), y «Mi perfil», para editar su propia cuenta (RF-23). El detalle de un producto es su
   ficha de la tienda, enlazada desde el listado del panel. No ve «Mis compras» (ni el enlace ni la ruta):
   un historial de compras propio no es parte de su rol.
-- La base tiene una tabla más que las cinco de la Figura 1: `comunas` (`codigo`, `nombre`), a la que apuntan
+- La base tiene dos tablas más que las cinco de la Figura 1. La primera es `comunas` (`codigo`, `nombre`), a la que apuntan
   `usuarios.comuna_codigo` y `boletas.comuna_codigo` con clave foránea, así que una comuna inexistente se
   rechaza con 404. No existe una tabla de regiones ni una columna `region`, y la API no la recibe ni la
   entrega: del despacho se encarga una empresa de logística que ya tiene esa información en su base de datos,
@@ -633,6 +634,10 @@ Evaluación 3:
   guiones (`nunoa`, `padre-las-casas`), no uno con la región incrustada. La interfaz las pide a `GET /comunas`
   y muestra un único select «Comuna». Con esto el modelo cumple 3NF: antes, `usuarios.region` se deducía de la
   comuna.
+- La segunda es `sesiones` (`id`, `usuario_run`, `jti_actual`, `expira_en`): una fila por inicio de sesión, con el
+  identificador del único token de renovación que sirve. Un JWT sin estado no se puede rotar ni revocar, y las dos
+  cosas (sección 12.5) exigen que el servidor recuerde algo. No guarda el token, solo su identificador, y la clave
+  foránea a `usuarios` borra en cascada, así que eliminar una cuenta con sesiones abiertas no falla.
 - La base se recrea en cada arranque (`ddl-auto: create-drop`): las tablas se crean al iniciar la API, se
   eliminan al detenerla normalmente y `CargaInicial` vuelve a cargar los datos de ejemplo. Es un entorno de
   pruebas: los datos, incluidas las compras de una demo, no sobreviven a un reinicio, no hay migraciones y con
@@ -663,14 +668,14 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | Grupo                                    | Archivos | Pruebas |
 |------------------------------------------|---------:|--------:|
 | Lógica y utilidades (`logic/`, `utils/`) |       13 |     223 |
-| Datos, servicios, contextos y hooks      |       12 |     153 |
+| Datos, servicios, contextos y hooks      |       12 |     157 |
 | Componentes (incluido `layout/`)         |       27 |     147 |
 | Páginas, panel y flujos                  |       36 |     305 |
 | Casos límite (`ramas*.test.jsx`)         |        2 |      41 |
-| **Total**                                |   **90** | **869** |
+| **Total**                                |   **90** | **873** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 199 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 227 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -801,7 +806,8 @@ cliente ──JSON──▶ controller ──▶ service ──▶ repository �
 
 | Recurso | Método y ruta | Respuesta | Quién |
 |---|---|---|---|
-| Auth | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh` | 200 con los tokens (401 si no sirven) | Pública |
+| Auth | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh` | 200 con los tokens (401 si no sirven, o si el de renovación ya se usó) | Pública |
+| | `POST /api/v1/auth/logout` | 204 sin cuerpo; revoca la sesión del token de renovación (204 también si ya no servía) | Pública |
 | | `POST /api/v1/auth/registro` | 201 con el usuario, siempre Cliente (404 si la comuna no existe, 409 si el RUN o el correo existen) | Pública |
 | Comunas | `GET /api/v1/comunas` | 200 con las 78 comunas (`codigo`, `nombre`) ordenadas por nombre | Pública |
 | Categorías | `GET /api/v1/categorias`, `GET /api/v1/categorias/{codigo}` | 200 | Pública |
@@ -852,11 +858,21 @@ Las rutas privadas piden `Authorization: Bearer <accessToken>`. El token de acce
 el de renovación 7 días; con `POST /api/v1/auth/refresh` y `{"refreshToken": "..."}` se obtienen
 tokens nuevos (el rol se lee de nuevo de la base). Son JWT firmados con HS256 que llevan el correo
 (`sub`), el RUN, el rol, el tipo (`acceso` o `renovacion`, para que uno no sirva como el otro) y la
-expiración. Un token alterado, vencido o del tipo equivocado responde 401, también en las rutas
+expiración; el de renovación lleva además la sesión (`sid`) y su propio identificador (`jti`). Un token alterado, vencido o del tipo equivocado responde 401, también en las rutas
 públicas. Para mostrarlo en una demo hay que cambiar un carácter del medio: si se agrega uno al final,
 jjwt descarta los bits sobrantes del base64 de la firma, que sigue siendo la misma, y el token se acepta
 (no permite falsificar nada). Con un rol sin permiso responde 403. Un error de login no distingue entre correo
 inexistente y contraseña incorrecta.
+
+**Sesiones.** Cada login abre una sesión y el token de renovación **sirve una sola vez**: `POST /auth/refresh`
+entrega uno nuevo (misma sesión, otro `jti`) y el anterior deja de valer. Si alguien presenta un token que ya se
+usó, la sesión entera se cierra y responde 401: quien tenga la copia robada y quien tenga la original quedan
+fuera, y hay que iniciar sesión de nuevo. El cambio de `jti` es una sola sentencia `UPDATE ... WHERE jti_actual = ?`,
+así que de varias renovaciones simultáneas con el mismo token solo una gana. `POST /auth/logout` con el token de
+renovación borra la sesión (el botón «Cerrar sesión» lo llama, sin esperar la respuesta). El token de acceso en
+curso sigue valiendo hasta que vence (15 minutos): se valida solo con la firma. Una tarea programada
+(`LimpiezaDeSesiones`, cada hora) borra las sesiones vencidas; no se hace en el login porque dos logins
+simultáneos borrarían las mismas filas y MariaDB hace fallar a uno.
 
 Los errores tienen siempre el formato `ErrorResponse`, también los que genera Spring (405, 415, 406), que por
 defecto responderían `application/problem+json` con el detalle en inglés:
@@ -911,18 +927,22 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
   la misma cuenta al registrarse, al iniciar sesión y al comprobar si está repetido.
 - La comuna del usuario y de la boleta es una clave foránea a `comunas`; un código inexistente da 404. No se guarda región (ver la sección 9). Un cuerpo que aún traiga `region` no falla: la API ignora el campo.
 - La contraseña se guarda **cifrada con BCrypt** y nunca aparece en las respuestas.
-- Los tokens no se pueden revocar: un token de renovación robado sirve hasta que vence (7 días).
-  Tampoco hay límite de intentos de login ni cierre de sesión en el servidor (el cliente descarta
-  sus tokens).
+- El token de acceso no se puede revocar: tras un logout, o tras cerrarse una sesión por un token de
+  renovación reutilizado, sigue sirviendo hasta que vence (15 minutos). Cambiar la contraseña no cierra las demás
+  sesiones. La rotación es estricta, sin margen de gracia: duplicar una pestaña copia la sesión, y la primera que
+  renueve deja fuera a la otra; si una respuesta de renovación se pierde en la red, la siguiente renovación se toma
+  por una reutilización y también hay que iniciar sesión de nuevo. Tampoco hay límite de intentos de login.
 - El rol viaja en el token: si un administrador cambia el rol de alguien, el cambio rige al renovar
   el token de acceso (hasta 15 minutos).
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 199 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 227 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
-  no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta; `EsquemaTest`
+  no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta; `SesionesTest`
+  recorre por HTTP el ciclo de las sesiones (rotación, reutilización, logout, cascada al eliminar una cuenta y 8
+  renovaciones simultáneas con el mismo token); `EsquemaTest`
   hace lo mismo para comprobar las restricciones y las claves foráneas del esquema que Hibernate crea.
   H2 no reproduce los choques entre transacciones de MariaDB 11.8, así que `BoletaReintentoTest` los
   simula con un espía y la corrección se comprobó además a mano contra MariaDB real (sección 12.3).
@@ -976,7 +996,7 @@ piden explicar lo mismo de forma individual.
 
 Modelo propuesto por el curso: `USUARIO → BOLETA → DETALLE_BOLETA ← PRODUCTO ← CATEGORIA`. `BOLETA` y
 `DETALLE_BOLETA` son la `ORDEN` y el `ITEM_ORDEN` del frontend (sección 4), con los mismos campos. Se suma
-`COMUNA`, a la que apuntan `USUARIO` y `BOLETA` (sección 9). Se mantiene MariaDB (compatible con MySQL) en
+`COMUNA`, a la que apuntan `USUARIO` y `BOLETA`, y `SESION`, que apunta a `USUARIO` (sección 9). Se mantiene MariaDB (compatible con MySQL) en
 `database/`.
 
 ```mermaid
@@ -987,7 +1007,14 @@ erDiagram
   PRODUCTO ||--o{ DETALLE_BOLETA : figura
   COMUNA ||--o{ USUARIO : reside
   COMUNA ||--o{ BOLETA : despacho
+  USUARIO ||--o{ SESION : abre
 
+  SESION {
+    string id PK "uuid, claim sid del token"
+    string usuario FK "RUN, borrado en cascada"
+    string jtiActual "token de renovacion vigente"
+    datetime expiraEn "req, con indice"
+  }
   COMUNA {
     string codigo PK "nombre en minusculas y con guiones"
     string nombre "req"
@@ -1056,6 +1083,13 @@ llegara a fallar, el cliente recibe el 409 genérico de «choque» (después de 
 restricciones y cada valor fuera de rango falla con el error 4025 «CONSTRAINT … failed», mientras que los de
 borde (`stock = 0`, `descuento = 90`, los opcionales en nulo) se aceptan; `EsquemaTest` lo repite sobre H2.
 
+**Sesiones.** La tabla `sesiones` (`usuario_run varchar(9)`, `ON DELETE CASCADE`, índice por `expira_en`) se comprobó
+en MariaDB 11.8 real: 30 rondas de 10 renovaciones simultáneas con el mismo token dieron exactamente una 200 por
+ronda (el resto, 401) y ningún 5xx; 60 sesiones completas (login, 5 renovaciones en cadena y logout), 12 a la vez,
+terminaron sin fallos, y eliminar una cuenta con una sesión abierta (204) dejó 0 filas y su token en 401. Una primera
+versión borraba las sesiones vencidas en cada login, y ahí 47 de 60 logins simultáneos respondieron 409 (error 1020
+«Record has changed since last read»); por eso la limpieza es una tarea aparte. H2 no reproduce ese choque.
+
 ### 12.4 Endpoints
 
 Todas las rutas cuelgan de `/api/v1/` y ya están implementadas y documentadas en Swagger (sección 11.4).
@@ -1066,7 +1100,8 @@ Roles: Admin (`ADMIN`), Logística (`LOGISTICA`, el «Vendedor» del enunciado) 
 |---|---|---|---|---|---|
 | `POST /auth/login` | Inicia sesión y entrega los tokens | `{correo, contrasena}` | 200 `{accessToken, refreshToken, tipo, expiraEn, run, nombre, rol}`, 400, 401 | Pública | — |
 | `POST /auth/registro` | Registra un Cliente | Datos de RF-01 | 201, 400, 409 | Pública | — |
-| `POST /auth/refresh` | Renueva el token de acceso | `{refreshToken}` | 200, 401 | Pública | — |
+| `POST /auth/refresh` | Renueva los tokens; el de renovación sirve una sola vez | `{refreshToken}` | 200, 400, 401 | Pública | — |
+| `POST /auth/logout` | Cierra la sesión (revoca el token de renovación) | `{refreshToken}` | 204, 400 | Pública | — |
 | `GET /categorias`, `/categorias/{codigo}` | Lista o detalla categorías | — | 200, 404 | Pública | — |
 | `POST`, `PUT`, `DELETE /categorias…` | Mantenedor de categorías | `CategoriaRequest` | 201/200/204, 400, 404, 409 | Privada | Admin |
 | `GET /productos` (`?categoria=`, `?q=`), `/productos/{sku}` | Lista o detalla productos | — | 200, 404 | Pública | — |
@@ -1089,6 +1124,9 @@ Implementada con `spring-boot-starter-security` y `jjwt` 0.12.6:
 - Las reglas de acceso están todas en `SeguridadConfig` (una sola lista de rutas y roles, la tabla 12.4).
 - Token de acceso de 15 min y de renovación de 7 días (`jwt.acceso-minutos` y `jwt.renovacion-dias` en
   `application.yml`), firmados con HS256. El claim `tipo` impide usar uno por el otro.
+- El token de renovación se rota en cada uso y se puede revocar (tabla `sesiones`, sección 11.4): el reuso de
+  uno ya canjeado cierra la sesión entera, y `POST /auth/logout` la cierra a pedido. El de acceso sigue siendo
+  sin estado.
 - La clave viene de `JWT_SECRET` (mínimo 32 caracteres; si es más corta la app no arranca). En desarrollo
   tiene un valor por defecto, como las credenciales de la base. **No sirve para producción.** Con Docker
   se cambia en `backend/.env`.
@@ -1180,7 +1218,7 @@ Se corrigieron estos hallazgos, cada uno con sus pruebas:
 | `CategoriaService` no tenía pruebas | Baja | `CategoriaServiceTest` (9 pruebas) |
 | Código y comentarios de la tienda simulada: `ordenesDe` solo se usaba en pruebas y `context/datos.js` hablaba de datos simulados | Baja | `ordenesDe` eliminado; comentarios al día |
 
-Siguen como limitaciones conocidas (sección 11.5 y 12.3): tokens no revocables, sin límite de intentos de
+Siguen como limitaciones conocidas (sección 11.5 y 12.3): token de acceso no revocable (el de renovación sí, sección 12.5), sin límite de intentos de
 login, cambio de rol efectivo al renovar el token, `ddl-auto: update` sin migraciones y el correlativo
 calculado al leer la última boleta (sus choques se reintentan, sección 12.3).
 

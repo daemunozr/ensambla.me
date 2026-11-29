@@ -1,8 +1,10 @@
 package cl.duoc.ensamblame.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -128,5 +130,22 @@ class AuthControllerTest {
                 .content("{\"refreshToken\": \"basura\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensaje").value("El token es invalido o esta vencido."));
+    }
+
+    @Test
+    void cerrarSesionResponde204SinCuerpoYPasaElTokenAlServicio() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\": \"renovacion\"}"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(authService).logout(new RefreshRequest("renovacion"));
+    }
+
+    @Test
+    void cerrarSesionSinElTokenResponde400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.refreshToken").value("El token de renovacion es obligatorio."));
     }
 }
