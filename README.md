@@ -645,8 +645,10 @@ Evaluación 3:
   MySQL (mismo protocolo y mismo cliente), todo el acceso va por JPA sin SQL propio y tiene imagen oficial de Docker (`database/`). Lo
   único que depende del motor es la resolución de las compras simultáneas: MariaDB 11.8 aísla por instantánea y falla con «Record has
   changed since last read»; la API reconoce ese choque (`ConflictoDeConcurrencia`, junto con bloqueos, interbloqueos y claves
-  repetidas), repite la compra y, si persiste, responde 409 (sección 12.3). El proyecto se probó solo con MariaDB, no con MySQL, y falta
-  confirmar con el docente que se acepta.
+  repetidas), repite la compra y, si persiste, responde 409 (sección 12.3). El proyecto se probó solo con MariaDB, no con MySQL; el docente permite
+  usar MariaDB.
+- El Anexo 1 pide un repositorio de GitHub para el frontend y otro para el backend; el proyecto es **un único repositorio** con las
+  carpetas `frontend/` y `backend/` (más `database/` y `entregables/`), y el docente lo permite. Los dos `.zip` se arman igual, uno por carpeta.
 - La base se recrea en cada arranque (`ddl-auto: create-drop`): las tablas se crean al iniciar la API, se
   eliminan al detenerla normalmente y `CargaInicial` vuelve a cargar los datos de ejemplo. Es un entorno de
   pruebas: los datos, incluidas las compras de una demo, no sobreviven a un reinicio, no hay migraciones y con
@@ -967,13 +969,13 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 Evaluación Parcial N° 3 (DSY1104, 40 % de la nota final): integrar un backend Spring Boot con la base
 de datos, exponer una API REST documentada en Swagger, asegurarla con roles y JWT, y conectarla con el
 frontend. Todo el código está hecho (tabla 12.2). Los documentos de la sección 12.1 están generados, pero hay que
-regenerarlos con los últimos cambios de la API (25 endpoints y la tabla `sesiones`); además faltan sus pantallazos a mano y
-separar el repositorio en uno de frontend y otro de backend (lista «Antes de entregar» en 12.1). Este apartado
+regenerarlos con los últimos cambios de la API (25 endpoints y la tabla `sesiones`); además faltan sus pantallazos a mano
+(lista «Antes de entregar» en 12.1). Este apartado
 resume cómo se cumple cada indicador; la sección 11 describe la API en detalle.
 
 ### 12.1 Entregables y presentación
 
-- Repositorios públicos de GitHub del frontend y del backend, y ambos proyectos comprimidos (`.zip`).
+- Repositorio público de GitHub (el Anexo 1 pide uno de frontend y otro de backend; el docente permite un único repositorio, sección 9) y ambos proyectos comprimidos (`.zip`).
 - Documento ERS, manual de usuario (con pantallazos), documentación de APIs y documento «APIs e
   Integración» (modelo de la base, endpoints, pruebas y resultados de la comunicación).
 - Presentación de 15 min por equipo con demostración integrada, más 5 min de preguntas. La defensa es
@@ -994,19 +996,16 @@ cómo).
 | Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Generado con 42 capturas automáticas; dice 23 endpoints (son 25), ocho capturas siguen mostrando «Región» y las del login el texto anterior; falta el pantallazo de Docker de `PANTALLAZOS.md` |
 | Proyectos comprimidos | `entregables/comprimir.sh`, deja los `.zip` en `entregables/comprimidos/` | Se arman desde el último commit, así que se vuelven a armar al final: `ensamblame-frontend.zip` y `ensamblame-backend.zip` (con `database/`) |
 
-**Antes de entregar** (nada de esto es código):
-1. Separar el repositorio en uno de frontend y otro de backend, ambos públicos, como pide el Anexo 1 (hoy es un solo repositorio con
-   las carpetas `frontend/` y `backend/`), y confirmar con el docente si sirven esos enlaces.
-2. Confirmar con el docente el uso de MariaDB en lugar de MySQL (sección 9).
-3. Regenerar el ERS, el Documento de APIs, el de APIs e Integración y el manual con los 25 endpoints y la tabla `sesiones`, y volver a
+**Antes de entregar** (nada de esto es código; el docente ya permite MariaDB y un único repositorio):
+1. Regenerar el ERS, el Documento de APIs, el de APIs e Integración y el manual con los 25 endpoints y la tabla `sesiones`, y volver a
    tomar las capturas desactualizadas del manual (requiere Playwright, `PANTALLAZOS.md`).
-4. Volver a armar los `.zip` con `entregables/comprimir.sh` después del último commit.
+2. Volver a armar los `.zip` con `entregables/comprimir.sh` después del último commit.
 
 ### 12.2 Estado frente a la rúbrica
 
 | Indicador | Peso | Hoy | Falta |
 |---|---:|---|---|
-| IE3.1.1 Backend y base de datos | 8 % | CRUD de categorías, productos y usuarios, y boletas con detalle y compra transaccional (sección 12.3), sobre MariaDB 11.8 (justificada en la sección 9) con restricciones `CHECK` y claves foráneas de la medida de su padre | Confirmar con el docente el uso de MariaDB (el Anexo 1 lista MySQL) |
+| IE3.1.1 Backend y base de datos | 8 % | CRUD de categorías, productos y usuarios, y boletas con detalle y compra transaccional (sección 12.3), sobre MariaDB 11.8 (justificada en la sección 9) con restricciones `CHECK` y claves foráneas de la medida de su padre | Nada pendiente (el docente permite MariaDB) |
 | IE3.2.1 API REST y Swagger | 8 % | 25 operaciones CRUD, de boletas y de auth, versionadas en `/api/v1/...` y documentadas en Swagger UI (12.6); todo error responde con `ErrorResponse` | Nada pendiente en el código; el Documento de APIs (12.1) se regenera con las 25 |
 | IE3.3.1 Autenticación JWT y roles | 6 % | Login, registro y logout, JWT de acceso (15 min) y de renovación (7 días, de un solo uso: reutilizarlo cierra la sesión), filtro de seguridad y permisos por rol (12.5) | Nada pendiente en el backend |
 | IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): hay que regenerarlo (25 endpoints) y faltan sus pantallazos |
@@ -1290,7 +1289,7 @@ También se corrigió el README:
 
 Fuera del código siguen pendientes los documentos de la sección 12.1, y falta confirmar con el docente si
 sirven los enlaces a las carpetas `frontend/` y `backend/` de este único repositorio, ya que el enunciado pide
-uno para cada proyecto.
+uno para cada proyecto. (Resuelto después: el docente permite un único repositorio, sección 9.)
 
 ### 12.11 Auditoría (29-11-2026)
 
