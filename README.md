@@ -582,7 +582,7 @@ Catálogo, ofertas, armado y carrito llevan la barra de categorías. El home del
 indicadores (productos, críticos, usuarios, órdenes) y accesos a cada mantenedor.
 
 **RNF-09 Calidad y pruebas** · `src/**/*.test.js(x)`, `vite.config.js`
-857 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
+861 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
 renderizado, props, estado y eventos, con mocks (`vi.fn`, `vi.spyOn`, `vi.mock`). `npm run coverage`
 llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `creditos.js` y `testing/`).
 
@@ -663,11 +663,11 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | Grupo                                    | Archivos | Pruebas |
 |------------------------------------------|---------:|--------:|
 | Lógica y utilidades (`logic/`, `utils/`) |       13 |     223 |
-| Datos, servicios, contextos y hooks      |       12 |     151 |
+| Datos, servicios, contextos y hooks      |       12 |     153 |
 | Componentes (incluido `layout/`)         |       27 |     147 |
-| Páginas, panel y flujos                  |       36 |     295 |
+| Páginas, panel y flujos                  |       36 |     297 |
 | Casos límite (`ramas*.test.jsx`)         |        2 |      41 |
-| **Total**                                |   **90** | **857** |
+| **Total**                                |   **90** | **861** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
 líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 176 pruebas del backend
@@ -691,6 +691,7 @@ pruebas y la URL `jdbc:h2:mem`, así no se toca la base real) y `npm run dev` ap
 | Logística (`bodega@duoc.cl`) | Productos y órdenes solo en lectura, sin Usuarios en el menú |
 | Cliente en `/admin` | «Acceso denegado» |
 | Token de acceso vencido | Se renueva solo y la vista sigue funcionando |
+| Sesión vencida con la tienda abierta, y se entra desde `/login` | Con las credenciales correctas inicia sesión (el cliente no manda el token a `/auth`) |
 | Backend detenido | «No pudimos cargar la tienda»; «Reintentar» se recupera al volver la API |
 | Docker (`:8081` → `:8080`) | La web compilada llama a la API sin errores de CORS |
 
@@ -1111,8 +1112,9 @@ que la configuración real de Jackson rechace un entero con decimales.
 
 - **Cliente HTTP** (`src/services/api.js`): `fetch` con la URL base `VITE_API_URL` (por defecto
   `http://localhost:8080/api/v1`; en Docker es un `ARG` del `Dockerfile`, así que cambiarla exige reconstruir la
-  imagen). Agrega `Authorization: Bearer`, convierte los errores a `{ ok: false, estado, mensaje }` (un 400 junta
-  el mensaje de cada campo) y nunca lanza.
+  imagen). Agrega `Authorization: Bearer` (menos a `/auth`, cuyas credenciales van en el cuerpo: la API rechaza con 401
+  un token vencido hasta en las rutas públicas, y con una sesión vencida abierta no se podría iniciar otra),
+  convierte los errores a `{ ok: false, estado, mensaje }` (un 400 junta el mensaje de cada campo) y nunca lanza.
 - **Sesión**: `POST /auth/login` y luego `GET /usuarios/me` (el login no trae apellidos ni correo). Los tokens
   quedan en `sessionStorage["sesion"]`: recargar mantiene la sesión y cerrar la pestaña la termina. Ante un 401 el
   cliente renueva el token **una vez** (`POST /auth/refresh`, compartido si varias llamadas fallan a la vez) y repite

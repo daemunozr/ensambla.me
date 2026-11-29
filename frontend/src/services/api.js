@@ -1,7 +1,7 @@
 /*
  * Cliente HTTP de la API REST (IE3.2.2). Todas las llamadas del frontend pasan
- * por peticion(): agrega el token de la sesion, renueva el token de acceso una
- * vez si la API responde 401 y devuelve siempre un resultado, nunca lanza:
+ * por peticion(): agrega el token de la sesion (salvo a /auth), renueva el token de
+ * acceso una vez si la API responde 401 y devuelve siempre un resultado, nunca lanza:
  *
  *   { ok: true, estado, datos }
  *   { ok: false, estado, mensaje, errores }   (estado 0 si no hubo respuesta)
@@ -58,10 +58,15 @@ function terminarSesion() {
 	window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA));
 }
 
+// Login, registro y renovacion llevan sus credenciales en el cuerpo y no necesitan sesion.
+const esDeAutenticacion = (ruta) => ruta.startsWith("/auth/");
+
 function enviar(metodo, ruta, cuerpo) {
 	const cabeceras = { Accept: "application/json" };
 	if (cuerpo !== undefined) cabeceras["Content-Type"] = "application/json";
-	const sesion = leerSesion();
+	// A /auth no se le manda el token: la API rechaza con 401 uno vencido hasta en las rutas publicas, y
+	// con una sesion vencida abierta (por ejemplo, al volver con Atras al login) no se podria iniciar otra.
+	const sesion = esDeAutenticacion(ruta) ? null : leerSesion();
 	if (sesion) cabeceras.Authorization = `Bearer ${sesion.accessToken}`;
 	return fetch(`${URL_API}${ruta}`, {
 		method: metodo,
@@ -86,7 +91,8 @@ async function interpretar(respuesta) {
 /**
  * Llama a la API. Si responde 401 y hay sesion, intenta renovar el token y
  * repite la llamada; si no se puede, termina la sesion. Las rutas de /auth no
- * se renuevan: un 401 del login solo significa credenciales incorrectas.
+ * llevan el token ni se renuevan: un 401 del login solo significa credenciales
+ * incorrectas.
  *
  * Al terminar la sesion, un GET se repite sin token: la API rechaza un token
  * invalido aun en las rutas publicas, y asi el catalogo carga igual. Un POST
@@ -97,7 +103,7 @@ export async function peticion(metodo, ruta, cuerpo) {
 	let respuesta;
 	try {
 		respuesta = await enviar(metodo, ruta, cuerpo);
-		if (respuesta.status === 401 && conSesion && !ruta.startsWith("/auth/")) {
+		if (respuesta.status === 401 && conSesion && !esDeAutenticacion(ruta)) {
 			if (await renovar()) respuesta = await enviar(metodo, ruta, cuerpo);
 			if (respuesta.status === 401) {
 				terminarSesion();

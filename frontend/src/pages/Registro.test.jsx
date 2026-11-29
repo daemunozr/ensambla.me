@@ -1,8 +1,8 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { usuarios } from "../data/datos.js";
-import { baseDeDatos, llamadas } from "../testing/apiFalsa.js";
-import { limpiarAlmacenamiento, renderConProviders } from "../testUtils.jsx";
+import { baseDeDatos, llamadas, vencerAccesos } from "../testing/apiFalsa.js";
+import { SESION_CLIENTE, limpiarAlmacenamiento, renderConProviders } from "../testUtils.jsx";
 import Registro from "./Registro.jsx";
 
 describe("Registro", () => {
@@ -97,6 +97,18 @@ describe("Registro", () => {
 			expect(llamada.cuerpo).not.toHaveProperty("region");
 			expect(llamada.cuerpo).not.toHaveProperty("tipoUsuario");
 			expect(llamada.autorizacion).toBeNull();
+		});
+
+		it("con un token de acceso vencido en la sesion, igual crea la cuenta", async () => {
+			window.sessionStorage.setItem("sesion", JSON.stringify(SESION_CLIENTE));
+			vencerAccesos();
+			renderConProviders(<Registro />);
+			await llenar();
+
+			await userEvent.click(screen.getByRole("button", { name: "Crear mi cuenta" }));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("Cuenta creada para Ana Pinto Diaz.");
+			expect(baseDeDatos().usuarios.some((u) => u.run === "111111111")).toBe(true);
 		});
 
 		it("tras crear la cuenta el formulario queda limpio", async () => {

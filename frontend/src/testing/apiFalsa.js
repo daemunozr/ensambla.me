@@ -208,6 +208,10 @@ function atender(metodo, ruta, cuerpo, yo) {
 	const [recurso, id] = partes;
 	const exige = yo.anonimo ? error(401, "Falta la sesion.") : null;
 
+	// Como el filtro JWT del backend: un token invalido o vencido da 401 en cualquier ruta, incluidas las
+	// publicas y /auth. Por eso el cliente no debe mandar el token de la sesion al login ni al registro.
+	if (yo.invalido) return error(401, "El token es invalido o esta vencido.");
+
 	if (recurso === "auth") {
 		if (id === "login") {
 			const u = bd.usuarios.find((x) => x.correo.toLowerCase() === cuerpo.correo.toLowerCase() && x.contrasena === cuerpo.contrasena);
@@ -233,8 +237,6 @@ function atender(metodo, ruta, cuerpo, yo) {
 			});
 		}
 	}
-
-	if (yo.invalido) return error(401, "El token es invalido o esta vencido.");
 
 	// Publica y de solo lectura, como el backend (el registro la pide antes de iniciar sesion).
 	if (recurso === "comunas" && metodo === "GET" && !id) return respuesta(200, bd.comunas);

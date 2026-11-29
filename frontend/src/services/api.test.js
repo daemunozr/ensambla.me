@@ -85,6 +85,17 @@ describe("cliente HTTP", () => {
 
 			expect(cabecera(fetchMock.mock.calls[0], "Authorization")).toBe("Bearer acceso-1");
 		});
+
+		// La API rechaza con 401 un token vencido hasta en las rutas publicas: si el login lo llevara, una
+		// sesion vencida impediria iniciar otra ("Correo o contrasena incorrectos" con los datos correctos).
+		it.each(["/auth/login", "/auth/registro"])("%s no manda el token de la sesion aunque la haya", async (ruta) => {
+			iniciarSesion();
+			const fetchMock = responder(json(200, {}));
+
+			await crear(ruta, {});
+
+			expect(cabecera(fetchMock.mock.calls[0], "Authorization")).toBeUndefined();
+		});
 	});
 
 	describe("el resultado", () => {

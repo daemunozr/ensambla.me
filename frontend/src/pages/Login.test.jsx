@@ -1,7 +1,8 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
-import { limpiarAlmacenamiento, renderConProviders } from "../testUtils.jsx";
+import { vencerAccesos } from "../testing/apiFalsa.js";
+import { SESION_CLIENTE, limpiarAlmacenamiento, renderConProviders } from "../testUtils.jsx";
 import Login from "./Login.jsx";
 
 function montar(ruta = "/login") {
@@ -64,6 +65,18 @@ describe("Login", () => {
 	});
 
 	it("el administrador entra al panel y queda con sesion", async () => {
+		montar();
+
+		await entrar("admin@duoc.cl", "admin1234");
+
+		expect(await screen.findByText("Panel de administracion")).toBeInTheDocument();
+		expect(JSON.parse(window.sessionStorage.getItem("sesion"))).toMatchObject({ correo: "admin@duoc.cl", rol: "ADMIN" });
+	});
+
+	it("con un token de acceso vencido en la sesion, entrar con credenciales correctas funciona igual", async () => {
+		// Pasa al volver con el boton Atras a /login, o al dejar la pestana abierta mas de 15 minutos.
+		window.sessionStorage.setItem("sesion", JSON.stringify(SESION_CLIENTE));
+		vencerAccesos();
 		montar();
 
 		await entrar("admin@duoc.cl", "admin1234");
