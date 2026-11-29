@@ -24,7 +24,12 @@ const VACIO = {
 };
 
 const DEFINICION = {
-	sku: [reglas.requerido(), reglas.minimo(3)],
+	// Lo mismo que acepta la API: el SKU va en la ruta (/productos/{sku}), y con "/" o "%" no se podria leer ni editar.
+	sku: [
+		reglas.requerido(),
+		reglas.minimo(3),
+		reglas.patron(/^[A-Za-z0-9_-]+$/, "Usa solo letras, numeros, guiones y guiones bajos, sin espacios."),
+	],
 	nombre: [reglas.requerido(), reglas.maximo(100)],
 	descripcion: [reglas.maximo(500)],
 	// Lo mismo que acepta la API: lo que cabe en una columna decimal(12,2).
@@ -100,7 +105,7 @@ function Formulario({ sku }) {
 							obligatorio
 							autoComplete="off"
 							readOnly={Boolean(existente)}
-							sugerencia="Texto unico, al menos 3 caracteres. Ejemplo: GPU-RTX4060."
+							sugerencia="Unico, al menos 3 caracteres: letras, numeros y guiones. Ejemplo: GPU-RTX4060."
 							{...props("sku")}
 						/>
 						<Campo

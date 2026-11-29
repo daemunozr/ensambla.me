@@ -270,4 +270,26 @@ class SwaggerTest {
                     .andExpect(jsonPath("$.mensaje").value("El cuerpo de la solicitud no es valido."));
         }
     }
+
+    @Test
+    void unSkuQueRompeLaRutaResponde400EnVezDeCrearUnProductoQueNadieAlcanza() throws Exception {
+        String token = tokenDeAdmin();
+        // Antes respondia 201; despues GET, PUT y DELETE de /productos/{sku} daban 400 o 401.
+        for (String sku : new String[] {"A/B C?x", "a%b"}) {
+            String cuerpo = "{\"sku\":\"" + sku + "\",\"nombre\":\"Prueba\",\"precio\":1000,\"stock\":1,\"categoria\":\"cpu\"}";
+
+            mockMvc.perform(post("/api/v1/productos").header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.sku")
+                            .value("El SKU solo admite letras, numeros, guiones y guiones bajos."));
+        }
+    }
+
+    @Test
+    void laEspecificacionPublicaElPatronDelSku() throws Exception {
+        String patron = especificacion().at("/components/schemas/ProductoRequest/properties/sku/pattern").asText();
+
+        assertThat(patron).isEqualTo("[A-Za-z0-9_-]*");
+    }
 }

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
@@ -15,7 +16,10 @@ public record ProductoRequest(
 
         @NotBlank(message = "El codigo (SKU) es obligatorio.")
         @Size(min = 3, max = 50, message = "El SKU debe tener entre 3 y 50 caracteres.")
-        @Schema(description = "Codigo unico del producto", example = "CPU-R5-7600")
+        // El SKU va en la ruta (/productos/{sku}): con "/" o "%" el producto se creaba pero GET, PUT y DELETE
+        // no lo alcanzaban. Se acepta lo mismo que usa el catalogo: letras, numeros, guiones y guiones bajos.
+        @Pattern(regexp = "[A-Za-z0-9_-]*", message = "El SKU solo admite letras, numeros, guiones y guiones bajos.")
+        @Schema(description = "Codigo unico del producto: letras, numeros, guiones y guiones bajos", example = "CPU-R5-7600")
         String sku,
 
         @NotBlank(message = "El nombre es obligatorio.")

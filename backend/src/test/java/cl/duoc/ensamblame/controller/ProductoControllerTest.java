@@ -75,6 +75,33 @@ class ProductoControllerTest {
     }
 
     @Test
+    void unSkuConCaracteresQueRompenLaRutaResponde400() throws Exception {
+        // Con "/" o "%" el producto se creaba, pero GET, PUT y DELETE por su SKU no lo alcanzaban: no se podia
+        // ni editar ni borrar. Un SKU es un codigo: letras, numeros, guiones y guiones bajos.
+        for (String sku : new String[] {"A/B C?x", "a%b", "AB CD", "CPU\\\\1", "CPU;1", "ñandu-1", " ABC"}) {
+            String cuerpo = JSON_VALIDO.replace("CPU-R5-7600", sku);
+
+            mockMvc.perform(post("/api/v1/productos").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.sku")
+                            .value("El SKU solo admite letras, numeros, guiones y guiones bajos."));
+        }
+    }
+
+    @Test
+    void unSkuConLetrasNumerosGuionesYGuionesBajosSeAcepta() throws Exception {
+        ProductoResponse creado = new ProductoResponse("CPU-R5-7600", "AMD Ryzen 5 7600", null,
+                new BigDecimal("249990"), null, 18, null, null, null, "cpu", "Procesadores (CPU)");
+        when(productoService.crear(any(ProductoRequest.class))).thenReturn(creado);
+
+        for (String sku : new String[] {"CPU-R5-7600", "ram_ddr5_32", "ABC", "Gpu-4060", "12345"}) {
+            mockMvc.perform(post("/api/v1/productos").contentType(MediaType.APPLICATION_JSON)
+                            .content(JSON_VALIDO.replace("CPU-R5-7600", sku)))
+                    .andExpect(status().isCreated());
+        }
+    }
+
+    @Test
     void crearConJsonMalFormadoResponde400() throws Exception {
         mockMvc.perform(post("/api/v1/productos").contentType(MediaType.APPLICATION_JSON).content("{no es json"))
                 .andExpect(status().isBadRequest())

@@ -429,7 +429,7 @@ Listado con imagen, título y descripción corta; detalle con descripción larga
 
 **RF-10 Mantenedor de Productos** · Administrador · `pages/admin/Productos.jsx`, `pages/admin/FormularioProducto.jsx`
 1. Listado con crear, editar, eliminar y búsqueda por código, nombre o categoría.
-2. Se rechazan SKU < 3 caracteres o repetido, precio < 0, descuento fuera de 0–90 o decimal, stock
+2. Se rechazan SKU < 3 caracteres, con caracteres fuera de letras, números, guiones y guiones bajos, o repetido, precio < 0, descuento fuera de 0–90 o decimal, stock
    negativo o decimal, y producto sin categoría. El precio admite 0 y hasta 2 decimales (10 dígitos enteros).
 3. Si `stock` ≤ `stockCritico`, el listado alerta. El `video` vacío no bloquea el guardado.
 4. Eliminar pide confirmación. Un producto que figura en alguna orden no se elimina (la API responde 409),
@@ -582,7 +582,7 @@ Catálogo, ofertas, armado y carrito llevan la barra de categorías. El home del
 indicadores (productos, críticos, usuarios, órdenes) y accesos a cada mantenedor.
 
 **RNF-09 Calidad y pruebas** · `src/**/*.test.js(x)`, `vite.config.js`
-861 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
+868 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
 renderizado, props, estado y eventos, con mocks (`vi.fn`, `vi.spyOn`, `vi.mock`). `npm run coverage`
 llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `creditos.js` y `testing/`).
 
@@ -665,12 +665,12 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | Lógica y utilidades (`logic/`, `utils/`) |       13 |     223 |
 | Datos, servicios, contextos y hooks      |       12 |     153 |
 | Componentes (incluido `layout/`)         |       27 |     147 |
-| Páginas, panel y flujos                  |       36 |     297 |
+| Páginas, panel y flujos                  |       36 |     304 |
 | Casos límite (`ramas*.test.jsx`)         |        2 |      41 |
-| **Total**                                |   **90** | **861** |
+| **Total**                                |   **90** | **868** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 176 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 180 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -890,7 +890,7 @@ curl -X POST http://localhost:8080/api/v1/productos -H "Content-Type: applicatio
 ### 11.5 Validación y simplificaciones
 
 Las reglas son las del frontend (sección 5): categoría con código de 3–30 (minúsculas, números,
-guiones); producto con SKU ≥ 3, precio ≥ 0 de hasta 10 dígitos enteros y 2 decimales, descuento 0–90,
+guiones); producto con SKU de 3–50 (letras, números, guiones y guiones bajos: va en la ruta `/productos/{sku}`), precio ≥ 0 de hasta 10 dígitos enteros y 2 decimales, descuento 0–90,
 stock ≥ 0, e imagen y video de hasta 255 caracteres; usuario con RUN válido, correo de `duoc.cl`,
 `profesor.duoc.cl` o `gmail.com` y contraseña de 4–10. Cada límite coincide con su columna, así un valor
 demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409 ni 500.
@@ -914,7 +914,7 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 176 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 180 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
   no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta.

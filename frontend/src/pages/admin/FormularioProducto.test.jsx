@@ -84,6 +84,36 @@ describe("admin / FormularioProducto", () => {
 			expect(screen.getByText("Debe tener al menos 3 caracteres.")).toBeInTheDocument();
 		});
 
+		// Con "/" o "%" la API creaba el producto pero luego no se podia leer, editar ni borrar por su SKU.
+		it.each(["A/B C", "a%b", "AB CD", "CPU;1", "ñandu-1"])("rechaza el codigo %s: solo letras, numeros, guiones y guiones bajos", async (sku) => {
+			montar();
+
+			await escribir("Codigo de producto", sku);
+
+			expect(screen.getByText("Usa solo letras, numeros, guiones y guiones bajos, sin espacios.")).toBeInTheDocument();
+			expect(campo("Codigo de producto")).toHaveClass("is-invalid");
+		});
+
+		it("acepta un codigo con letras, numeros, guiones y guiones bajos", async () => {
+			montar();
+
+			await escribir("Codigo de producto", "ram_DDR5-32");
+
+			expect(screen.queryByText(/Usa solo letras/)).not.toBeInTheDocument();
+			expect(campo("Codigo de producto")).not.toHaveClass("is-invalid");
+		});
+
+		it("no guarda un producto con un codigo que la API rechazaria", async () => {
+			montar();
+			const antes = productos().length;
+			await llenarValido({ sku: "A/B C" });
+
+			await guardar();
+
+			expect(screen.getByText("Usa solo letras, numeros, guiones y guiones bajos, sin espacios.")).toBeInTheDocument();
+			expect(productos()).toHaveLength(antes);
+		});
+
 		it("rechaza un precio negativo y un stock negativo o con decimales (RF-10 CA2)", async () => {
 			montar();
 
