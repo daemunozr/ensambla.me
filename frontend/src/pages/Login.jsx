@@ -92,8 +92,8 @@ export default function Login() {
 						<div className="card-body">
 							<h2 className="h6 card-title">Cuentas de prueba</h2>
 							<p className="small text-secondary">
-								Los datos de esta entrega se simulan en arreglos JavaScript. Estas cuentas vienen cargadas para
-								revisar cada rol:
+								La API carga estas cuentas de ejemplo al arrancar, para revisar cada rol (los datos se recrean en cada
+								reinicio):
 							</p>
 							<dl className="row small mb-0">
 								<dt className="col-5">Administrador</dt>

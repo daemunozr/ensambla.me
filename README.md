@@ -582,7 +582,7 @@ Catálogo, ofertas, armado y carrito llevan la barra de categorías. El home del
 indicadores (productos, críticos, usuarios, órdenes) y accesos a cada mantenedor.
 
 **RNF-09 Calidad y pruebas** · `src/**/*.test.js(x)`, `vite.config.js`
-868 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
+869 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
 renderizado, props, estado y eventos, con mocks (`vi.fn`, `vi.spyOn`, `vi.mock`). `npm run coverage`
 llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `creditos.js` y `testing/`).
 
@@ -665,9 +665,9 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | Lógica y utilidades (`logic/`, `utils/`) |       13 |     223 |
 | Datos, servicios, contextos y hooks      |       12 |     153 |
 | Componentes (incluido `layout/`)         |       27 |     147 |
-| Páginas, panel y flujos                  |       36 |     304 |
+| Páginas, panel y flujos                  |       36 |     305 |
 | Casos límite (`ramas*.test.jsx`)         |        2 |      41 |
-| **Total**                                |   **90** | **868** |
+| **Total**                                |   **90** | **869** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
 líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 191 pruebas del backend

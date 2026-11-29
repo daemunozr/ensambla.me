@@ -36,6 +36,16 @@ describe("Login", () => {
 		expect(document.title).toBe("Iniciar sesion — Ensambla.me");
 	});
 
+	it("las cuentas de prueba se presentan como datos de la API, no como arreglos de JavaScript", () => {
+		montar();
+
+		const tarjeta = screen.getByRole("heading", { level: 2, name: "Cuentas de prueba" }).closest(".card");
+		expect(tarjeta).toHaveTextContent("La API carga estas cuentas de ejemplo al arrancar");
+		expect(tarjeta).toHaveTextContent("los datos se recrean en cada reinicio");
+		expect(tarjeta).not.toHaveTextContent(/arreglos|simulan/i);
+		["admin@duoc.cl", "bodega@duoc.cl", "camila@gmail.com"].forEach((correo) => expect(tarjeta).toHaveTextContent(correo));
+	});
+
 	it("enviar vacio muestra los errores de ambos campos y no inicia sesion", async () => {
 		montar();
 
