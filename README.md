@@ -17,7 +17,7 @@ un entregable aparte (sección 12.1).
   - [3.4 Capas y carpetas](#34-capas-y-carpetas)
   - [3.5 Componentes](#35-componentes)
   - [3.6 Hooks](#36-hooks)
-- [4. Modelo de datos](#4-modelo-de-datos)
+- [4. Modelo de datos de la interfaz](#4-modelo-de-datos-de-la-interfaz)
 - [5. Reglas de validación](#5-reglas-de-validación)
 - [6. Requisitos funcionales](#6-requisitos-funcionales)
 - [7. Requisitos no funcionales](#7-requisitos-no-funcionales)
@@ -146,7 +146,7 @@ cargados de la API al abrir la app y al iniciar o cerrar sesión, y los vuelve a
 |-------------------------|-------------------------------------------------------------------------------------------------------------------------|
 | Cliente                 | Tienda pública, compra con o sin sesión, `/perfil` y `/mis-compras`                                                     |
 | Administrador           | Lo anterior y el panel completo: Resumen, Productos, Críticos, Categorías, Usuarios, Órdenes, Reportes y Mi perfil      |
-| Administrador logístico | Productos (solo lectura), Críticos, Órdenes (solo lectura) y Mi perfil. El resto del menú no existe en el DOM, y «Mis compras» tampoco aparece en el encabezado (la ruta le muestra «Acceso denegado») |
+| Administrador logístico (el «Vendedor» del Anexo 1) | Productos (solo lectura), Críticos, Órdenes (solo lectura) y Mi perfil. El resto del menú no existe en el DOM, y «Mis compras» tampoco aparece en el encabezado (la ruta le muestra «Acceso denegado») |
 
 `RutaProtegida roles={[…]}`: sin sesión redirige a `/login?destino=…`; con un rol no autorizado
 muestra «Acceso denegado» y no renderiza la vista. Tras iniciar sesión, el Administrador llega a
@@ -226,9 +226,10 @@ Los hooks de contexto (`useSesion`, `useCarrito`, `useDatos`) están en `src/con
 al nivel superior de un componente o hook (nunca en `if`, bucles ni funciones anidadas); lo revisa
 `eslint-plugin-react-hooks`. Un hook se prueba aislado con `renderHook` (`hooks/useFormulario.test.js`).
 
-## 4. Modelo de datos
+## 4. Modelo de datos de la interfaz
 
-Modelo lógico de la interfaz: los nombres de campo que usan las páginas y `logic/`. La API guarda los
+El modelo de la base de datos del backend (la Figura 1 del Anexo 1, más `COMUNA` y `SESION`) está en [12.3](#123-base-de-datos).
+Este es el modelo lógico de la interfaz: los nombres de campo que usan las páginas y `logic/`. La API guarda los
 mismos datos con dos nombres distintos (`usuario` en vez de `cliente` y `detalles` en vez de
 `ITEM_ORDEN`, ver [12.3](#123-base-de-datos)), y `services/adaptadores.js` los traduce. `"req"` = obligatorio.
 
@@ -573,8 +574,9 @@ catálogo: la lectura se repite sin token.
 **RNF-06 Portabilidad** · `package.json`, `vite.config.js`: funciona en Chrome, Firefox y Edge
 actuales con `npm run dev` o desde `dist/`; sin scroll horizontal en escritorio, tablet ni móvil.
 
-**RNF-07 Repositorio**: GitHub público sin credenciales, commits claros, README con la ejecución
-local ([§1](#1-ejecución)), `.zip` igual al estado publicado y autoría individual autorizada.
+**RNF-07 Repositorio**: GitHub público sin credenciales, commits descriptivos en español (los más antiguos
+son más escuetos), README con la ejecución local ([§1](#1-ejecución)), `.zip` armado desde el último commit
+(`entregables/comprimir.sh`, que se vuelve a correr tras el último cambio) y autoría individual autorizada por el docente.
 
 **RNF-08 Interfaces** · `components/layout/`, `pages/Inicio.jsx`, `pages/admin/Resumen.jsx`
 Toda vista pública tiene menú superior (logo, enlaces, búsqueda y carrito con contador) y pie
@@ -638,6 +640,13 @@ Evaluación 3:
   identificador del único token de renovación que sirve. Un JWT sin estado no se puede rotar ni revocar, y las dos
   cosas (sección 12.5) exigen que el servidor recuerde algo. No guarda el token, solo su identificador, y la clave
   foránea a `usuarios` borra en cascada, así que eliminar una cuenta con sesiones abiertas no falla.
+- El motor es **MariaDB 11.8** y no MySQL, que es el que lista el Anexo 1 («MySQL, Oracle cloud o Firebase»). Se eligió porque MySQL
+  ya no se encuentra en desarrollo continuo, mientras que MariaDB sí lo tiene (la 11.8 es una versión LTS). Es el fork compatible con
+  MySQL (mismo protocolo y mismo cliente), todo el acceso va por JPA sin SQL propio y tiene imagen oficial de Docker (`database/`). Lo
+  único que depende del motor es la resolución de las compras simultáneas: MariaDB 11.8 aísla por instantánea y falla con «Record has
+  changed since last read»; la API reconoce ese choque (`ConflictoDeConcurrencia`, junto con bloqueos, interbloqueos y claves
+  repetidas), repite la compra y, si persiste, responde 409 (sección 12.3). El proyecto se probó solo con MariaDB, no con MySQL, y falta
+  confirmar con el docente que se acepta.
 - La base se recrea en cada arranque (`ddl-auto: create-drop`): las tablas se crean al iniciar la API, se
   eliminan al detenerla normalmente y `CargaInicial` vuelve a cargar los datos de ejemplo. Es un entorno de
   pruebas: los datos, incluidas las compras de una demo, no sobreviven a un reinicio, no hay migraciones y con
@@ -740,7 +749,9 @@ Cada parte tiene su propio `docker-compose.yml` y son independientes: sin redes 
 `container_name`, y con un nombre de proyecto fijo (`ensamblame-database`, `-backend` y `-frontend`),
 así que no chocan entre sí ni con otros proyectos de la máquina y se pueden levantar en cualquier
 orden. El backend llega a la base por el host (`host.docker.internal` y el puerto que publica
-`database/`); si arranca antes que la base, reintenta hasta que esté lista.
+`database/`). Si arranca antes que la base, Spring no espera: la conexión falla y la API termina con error; Docker la reinicia
+(`restart: unless-stopped`) hasta que la base responde. Con el `docker-compose.yml` de la raíz ni siquiera arranca hasta que la
+base está sana (`depends_on` con `service_healthy`).
 
 | Carpeta | Qué levanta | Comando | URL / puerto por defecto | Variable |
 |---|---|---|---|---|
@@ -955,8 +966,9 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 
 Evaluación Parcial N° 3 (DSY1104, 40 % de la nota final): integrar un backend Spring Boot con la base
 de datos, exponer una API REST documentada en Swagger, asegurarla con roles y JWT, y conectarla con el
-frontend. Todo el código está hecho (tabla 12.2) y los documentos de la sección 12.1 están generados; solo
-faltan sus pantallazos a mano y separar el repositorio en uno de frontend y otro de backend. Este apartado
+frontend. Todo el código está hecho (tabla 12.2). Los documentos de la sección 12.1 están generados, pero hay que
+regenerarlos con los últimos cambios de la API (25 endpoints y la tabla `sesiones`); además faltan sus pantallazos a mano y
+separar el repositorio en uno de frontend y otro de backend (lista «Antes de entregar» en 12.1). Este apartado
 resume cómo se cumple cada indicador; la sección 11 describe la API en detalle.
 
 ### 12.1 Entregables y presentación
@@ -976,21 +988,29 @@ cómo).
 
 | Documento | Carpeta y comando | Estado |
 |---|---|---|
-| ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.0, al día con la Evaluación 3 |
-| APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Generado; faltan los 11 pantallazos de `PANTALLAZOS.md` |
-| Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada: los 24 endpoints sobre la plantilla del curso |
-| Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Generado con 42 capturas automáticas; falta el pantallazo de Docker de `PANTALLAZOS.md` |
-| Proyectos comprimidos | `entregables/comprimir.sh`, deja los `.zip` en `entregables/comprimidos/` | Se arman desde el último commit: `ensamblame-frontend.zip` y `ensamblame-backend.zip` (con `database/`) |
+| ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.0; aún describe las regiones (la base ya no las tiene) y falta la sesión revocable: hay que ponerlo al día |
+| APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Generado con 24 endpoints: hay que regenerarlo (son 25, con `POST /auth/logout`); faltan los 11 pantallazos de `PANTALLAZOS.md` |
+| Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada con 24 endpoints sobre la plantilla del curso: hay que regenerarla (son 25) |
+| Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Generado con 42 capturas automáticas; dice 23 endpoints (son 25), ocho capturas siguen mostrando «Región» y las del login el texto anterior; falta el pantallazo de Docker de `PANTALLAZOS.md` |
+| Proyectos comprimidos | `entregables/comprimir.sh`, deja los `.zip` en `entregables/comprimidos/` | Se arman desde el último commit, así que se vuelven a armar al final: `ensamblame-frontend.zip` y `ensamblame-backend.zip` (con `database/`) |
+
+**Antes de entregar** (nada de esto es código):
+1. Separar el repositorio en uno de frontend y otro de backend, ambos públicos, como pide el Anexo 1 (hoy es un solo repositorio con
+   las carpetas `frontend/` y `backend/`), y confirmar con el docente si sirven esos enlaces.
+2. Confirmar con el docente el uso de MariaDB en lugar de MySQL (sección 9).
+3. Regenerar el ERS, el Documento de APIs, el de APIs e Integración y el manual con los 25 endpoints y la tabla `sesiones`, y volver a
+   tomar las capturas desactualizadas del manual (requiere Playwright, `PANTALLAZOS.md`).
+4. Volver a armar los `.zip` con `entregables/comprimir.sh` después del último commit.
 
 ### 12.2 Estado frente a la rúbrica
 
 | Indicador | Peso | Hoy | Falta |
 |---|---:|---|---|
-| IE3.1.1 Backend y base de datos | 8 % | CRUD de categorías, productos y usuarios, y boletas con detalle y compra transaccional (sección 12.3), sobre MariaDB | Nada pendiente |
-| IE3.2.1 API REST y Swagger | 8 % | Endpoints CRUD, de boletas y de auth versionados en `/api/v1/...`, documentados en Swagger UI (12.6) | Nada pendiente |
-| IE3.3.1 Autenticación JWT y roles | 6 % | Login, registro, JWT de acceso y renovación, filtro de seguridad y permisos por rol (12.5) | Nada pendiente en el backend |
-| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): generado, faltan sus pantallazos |
-| IE3.3.2 Sesión en el frontend | 6 % | Tokens JWT en `sessionStorage`; recargar mantiene la sesión y el token se renueva solo (12.8) | Nada pendiente |
+| IE3.1.1 Backend y base de datos | 8 % | CRUD de categorías, productos y usuarios, y boletas con detalle y compra transaccional (sección 12.3), sobre MariaDB 11.8 (justificada en la sección 9) con restricciones `CHECK` y claves foráneas de la medida de su padre | Confirmar con el docente el uso de MariaDB (el Anexo 1 lista MySQL) |
+| IE3.2.1 API REST y Swagger | 8 % | 25 operaciones CRUD, de boletas y de auth, versionadas en `/api/v1/...` y documentadas en Swagger UI (12.6); todo error responde con `ErrorResponse` | Nada pendiente en el código; el Documento de APIs (12.1) se regenera con las 25 |
+| IE3.3.1 Autenticación JWT y roles | 6 % | Login, registro y logout, JWT de acceso (15 min) y de renovación (7 días, de un solo uso: reutilizarlo cierra la sesión), filtro de seguridad y permisos por rol (12.5) | Nada pendiente en el backend |
+| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): hay que regenerarlo (25 endpoints) y faltan sus pantallazos |
+| IE3.3.2 Sesión en el frontend | 6 % | Tokens JWT en `sessionStorage`; recargar mantiene la sesión, el token se renueva solo, el rol nuevo se refleja sin recargar y «Cerrar sesión» la revoca en la API (12.8) | Nada pendiente (el razonamiento de seguridad está en 12.8) |
 | IE3.3.3 Restricciones en el frontend | 6 % | `RutaProtegida` según el rol de la sesión (el del token) y la API vuelve a comprobarlo (12.8) | Nada pendiente |
 
 Los indicadores de la presentación (IE3.1.2, 3.2.3, 3.2.4, 3.3.4, 3.3.5 y 3.3.6, 60 % en total)
@@ -1209,6 +1229,18 @@ que la configuración real de Jackson rechace un entero con decimales.
   la API conserva la actual, que nunca entrega.
 - **Datos distintos**: la tienda ya no usa el catálogo de `semillas.js` sino el que carga `CargaInicial` del backend
   (9 productos y 9 categorías).
+- **Seguridad de la sesión**: los tokens están en `sessionStorage` y no en `localStorage` ni en una cookie. `sessionStorage` termina con
+  la pestaña y no se comparte entre pestañas (duplicar una copia la sesión), así que no queda una sesión abierta en el navegador tras
+  cerrarlo; y como el token solo viaja si el cliente lo pone en la cabecera `Authorization`, el navegador no lo manda solo a la API y no
+  hace falta protección CSRF. El riesgo que se acepta es el de cualquier token que JavaScript pueda leer: un XSS lo expondría. Lo reduce
+  que React escapa lo que pinta y que el frontend no usa `dangerouslySetInnerHTML` ni `innerHTML` (se comprobó con `grep` en `src/`), y lo
+  limitan el acceso de 15 minutos y la renovación de un solo uso, con detección de reuso y revocación por logout (sección 11.4). Una
+  cookie `httpOnly` evitaría la lectura, pero exigiría proteger la API contra CSRF y configurar CORS con credenciales, y se descartó por ese costo.
+- **Comunicación eficiente**: el catálogo y las comunas se piden una vez al abrir la app y quedan en memoria (`data/datos.js`), así que
+  cambiar de vista no hace peticiones. Lo privado (las boletas y, para un administrador, los usuarios) se pide al iniciar sesión o cuando
+  cambia el rol, y tras una escritura se relee lo que cambió: el catálogo tras tocar productos o categorías o tras una compra (cambia el
+  stock), y lo privado tras tocar usuarios. Las llamadas que fallan juntas por un token vencido comparten una sola renovación y se repiten
+  una vez. La compra es una sola llamada (`POST /boletas`): el servidor calcula precios, envío y total y descuenta el stock.
 
 ### 12.9 Auditoría (07-11-2026)
 
@@ -1259,3 +1291,29 @@ También se corrigió el README:
 Fuera del código siguen pendientes los documentos de la sección 12.1, y falta confirmar con el docente si
 sirven los enlaces a las carpetas `frontend/` y `backend/` de este único repositorio, ya que el enunciado pide
 uno para cada proyecto.
+
+### 12.11 Auditoría (29-11-2026)
+
+Revisión del backend, del frontend y de la base contra el Anexo 1 y la rúbrica. Se probó la API en vivo con H2 y con MariaDB 11.8 real
+(contenedor desechable) y el frontend en el navegador. Se corrigieron estos hallazgos, cada uno con sus pruebas y en su propio commit:
+
+| # | Hallazgo | Prioridad | Corrección | Commit |
+|---|---|---|---|---|
+| 1 | Dos líneas del mismo SKU con `2147483647` desbordaban la suma de `consolidar()` y daban cantidad −2: pasaban la validación de stock y una compra sin sesión terminó con total negativo y el stock subió | Alta | `Math.addExact`: responde 400 si desborda | `9e8e24f` |
+| 2 | Dos compras simultáneas respondían 500 en MariaDB 11.8 (`SnapshotIsolationException`), no 409 | Alta | `@Retryable` en `BoletaService.crear` y 409 si el choque persiste (12.3) | `30dc1ca` |
+| 3 | Login atascado con un token de acceso vencido: el cliente mandaba el Bearer a `/auth` y la API lo rechaza con 401 hasta en rutas públicas | Media | `api.js` no envía el token a `/auth` | `9208fd3` |
+| 4 | El token de renovación no se rotaba ni se podía revocar: el viejo seguía valiendo 7 días y no había logout en el servidor | Media | Tabla `sesiones`, renovación de un solo uso con detección de reuso y `POST /auth/logout` (11.4); en MariaDB, 30 rondas de 10 renovaciones simultáneas dieron una sola 200 por ronda | `dd2f331` |
+| 5 | La base no tenía restricciones (el #1 llegó a guardar −2) y las FK de `detalles_boleta` eran `varchar(255)` | Media | `CHECK` en las entidades y FK de la medida de su padre (12.3) | `180c950` |
+| 6 | SKU sin validar caracteres: `A/B C?x` creaba un producto que no se podía leer, editar ni borrar | Baja | `@Pattern` en `ProductoRequest` | `36dbb98` |
+| 6b | La pantalla de login decía que los datos se simulan en arreglos JavaScript | Baja | Texto corregido en `Login.jsx` | `8981441` |
+| 6c | 405, 415 y 406 salían como `application/problem+json` en inglés, y los 500 de Spring copiaban el mensaje de la excepción | Baja | `ResponseEntityHandler` los convierte a `ErrorResponse` (11.4) | `eeeda22` |
+| 6d | CORS por defecto: solo 5173, así que la tienda en Docker (8081) recibía 403 con la API levantada con `mvn spring-boot:run` | Baja | Origen 8081 en el valor por defecto | `53ac587` |
+| 6e | El rol de la interfaz no se actualizaba al renovar el token | Baja | `EVENTO_SESION_RENOVADA` (12.8) | `a3a02c5` |
+
+Hoy hay 230 pruebas del backend y 881 del frontend. También se corrigió el README: la justificación de MariaDB (9), el reintento de conexión
+a la base (11.2: lo hace Docker, no Spring), el nombre «Vendedor» en 3.3, el título de la sección 4, el razonamiento de seguridad de la
+sesión y de comunicación eficiente (12.8), RNF-07 y el estado de la rúbrica (12.2).
+
+Siguen como limitaciones conocidas (11.5): el token de acceso no se puede revocar (dura 15 minutos), no hay límite de intentos de login, el
+cambio de rol rige al renovar, la rotación no tiene margen de gracia, `ddl-auto: create-drop` no tiene migraciones y el correlativo de la
+boleta se calcula leyendo la última (sus choques se reintentan). Fuera del código siguen pendientes los puntos de «Antes de entregar» (12.1).
