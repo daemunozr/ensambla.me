@@ -69,7 +69,7 @@ el stock.
 - React 19 con Vite 8 (JSX), React Router 8 y Bootstrap 5.3.8 por npm, sin CDN.
 - Pruebas con Vitest 5, Testing Library y jsdom. Lint con ESLint 10.
 - Los datos vienen de la API REST con `fetch` (`src/services/`) y se guardan en memoria (`src/data/datos.js`); el carrito
-  y la sesión usan Web Storage. Regiones, comunas, compatibilidad y blogs siguen en `src/data/semillas.js`.
+  y la sesión usan Web Storage. Las comunas también las entrega la API (`GET /comunas`); compatibilidad, roles y blogs siguen en `src/data/semillas.js`.
 - Una hoja de estilos propia (`src/styles/style.css`), sin atributos `style=""`.
 - HTML semántico y diseño responsivo con la grilla de Bootstrap.
 - Navegadores objetivo: Chrome, Firefox y Edge actuales.
@@ -112,7 +112,7 @@ src/
 ├── components/       Alerta, Boleta, BotonAgregar, CajaBusqueda, Campo, CampoCorreo,
 │   │                 EstadoVacio, FiltrosCatalogo, ImagenProducto, Indicador,
 │   │                 ModalConfirmacion, PrecioProducto, RejillaProductos, ResumenPedido,
-│   │                 RutaProtegida, SelectRegionComuna, TablaBarras, TablaOrdenes,
+│   │                 RutaProtegida, SelectComuna, TablaBarras, TablaOrdenes,
 │   │                 TarjetaProducto, Toasts
 │   └── layout/       Header, Nav, Aside, AsideAdmin, Footer, Layouts
 ├── context/          datos, sesion, carrito (contexto y hook) + sus *Provider.jsx
@@ -120,8 +120,8 @@ src/
 ├── logic/            armado, busqueda, carrito, catalogo, checkout, ordenes, pago,
 │                     precios, reportes, stock (reglas puras, sin DOM ni almacenamiento)
 ├── services/         api.js (fetch, token y renovación), recursos.js (un método por endpoint), adaptadores.js
-├── data/             datos.js (copia en memoria y escrituras), semillas.js (regiones, comunas, compatibilidad, blogs
-│                     y los datos con que parte la API simulada de las pruebas)
+├── data/             datos.js (copia en memoria y escrituras), semillas.js (compatibilidad, roles, blogs y los datos
+│                     con que parte la API simulada de las pruebas, entre ellos las 78 comunas)
 ├── testing/          apiFalsa.js (la API simulada con que corren las pruebas)
 ├── utils/            formato, recursos, validaciones
 ├── styles/style.css
@@ -165,7 +165,7 @@ data / context → services (fetch)    services → context/sesion (lee y renuev
 | `src/` | `main.jsx`, `App.jsx` | Monta React con Bootstrap y el CSS propio; `App` define las rutas con layouts anidados y `RutaProtegida` |
 | `context/` | `datos`, `sesion`, `carrito` (+ `*Provider.jsx`) | Datos de la API con re-render; sesión con tokens en `sessionStorage`; líneas del carrito en `localStorage` |
 | `services/` | `api`, `recursos`, `adaptadores` | Cliente `fetch` (Bearer, renovación de token, errores), un método por endpoint y traducción entre la forma de la API y la de la interfaz |
-| `data/` | `datos`, `semillas`, `creditos` | Copia en memoria de lo que entrega la API y sus escrituras; regiones, comunas, compatibilidad y blogs; créditos |
+| `data/` | `datos`, `semillas`, `creditos` | Copia en memoria de lo que entrega la API (incluidas las comunas) y sus escrituras; compatibilidad, roles y blogs; créditos |
 | `logic/` | `catalogo`, `busqueda`, `precios`, `stock` | Filtros y orden, búsqueda, precio vigente y stock |
 | | `carrito`, `checkout`, `pago` | Líneas, entrega, envío, stock y pasarela simulada |
 | | `ordenes`, `reportes`, `armado` | IVA y permisos de órdenes, estadísticas y compatibilidad |
@@ -186,7 +186,7 @@ Funciones que reciben `props` y devuelven JSX con clases de Bootstrap.
 | | `ModalConfirmacion` (`abierto`, `titulo`, `onConfirmar`, `onCancelar`) | Diálogo controlado por React, sin JS de Bootstrap. Enfoca «Cancelar»; Escape o clic en el fondo cierran sin confirmar |
 | Formularios | `Campo` (`id`, `etiqueta`, `error`, `sugerencia`, `estado`, `como`) | Une etiqueta y control (`for`/`id`), muestra error y sugerencia, pone `aria-invalid`. Base de todos los formularios |
 | | `CampoCorreo` | `Campo` de correo con `<datalist>` de dominios permitidos |
-| | `SelectRegionComuna` (`formulario`, `prefijo`) | Selects encadenados: al cambiar la región se recargan las comunas |
+| | `SelectComuna` (`formulario`, `prefijo`) | Select de la comuna de despacho, con las que entrega `GET /comunas` ordenadas por nombre. No hay región: del despacho se encarga una empresa de logística |
 | | `CajaBusqueda` | Búsqueda de un listado con conteo «Mostrando 3 de 10» en zona `aria-live` |
 | | `FiltrosCatalogo` | Búsqueda, categoría, precios, orden y casillas. Texto y precios se aplican al enviar; el resto, al cambiar. Los criterios viven en la URL |
 | Producto | `TarjetaProducto` (`producto`, `nivel`) | Imagen, nombre, categoría, precio y botón de añadir |
@@ -208,7 +208,7 @@ Patrones: composición (`RejillaProductos` → `TarjetaProducto` → `ImagenProd
 
 **Punto a mejorar:** `ResumenPedido`, `Boleta` y `TablaOrdenes` importan funciones de
 `data/datos.js` en vez de recibir los datos por props o contexto. También leen de ahí `TarjetaProducto`
-(nombre de la categoría), `RutaProtegida` (nombre del rol) y `SelectRegionComuna` (regiones y comunas).
+(nombre de la categoría), `RutaProtegida` (nombre del rol) y `SelectComuna` (las comunas).
 
 ### 3.6 Hooks
 
@@ -237,7 +237,6 @@ erDiagram
   CATEGORIA ||--o{ PRODUCTO : clasifica
   PRODUCTO ||--o{ COMPATIBILIDAD : elegido
   PRODUCTO ||--o{ COMPATIBILIDAD : admisible
-  REGION ||--o{ COMUNA : contiene
   COMUNA ||--o{ USUARIO : reside
   COMUNA ||--o{ ORDEN : despacho
   ROL ||--o{ USUARIO : perfila
@@ -267,14 +266,9 @@ erDiagram
     string producto PK, FK
     string admisible PK, FK
   }
-  REGION {
-    string codigo PK
-    string nombre "req"
-  }
   COMUNA {
-    string codigo PK
+    string codigo PK "nombre en minusculas y con guiones"
     string nombre "req"
-    string region FK "req"
   }
   ROL {
     string codigo PK "ADMIN, CLIENTE, LOGISTICA"
@@ -326,15 +320,16 @@ erDiagram
   }
 ```
 
-| Datos                                                          | Origen                      | Escritura                                                                |
-|----------------------------------------------------------------|-----------------------------|--------------------------------------------------------------------------|
-| `compatibilidad`, `regiones`, `comunas`, `roles`, `blogs`      | Constantes de `semillas.js` | Solo lectura                                                             |
-| `productos`, `usuarios`, `categorias`, `ordenes`, `itemsOrden` | API REST (`/api/v1`)       | Con `fetch` desde `data/datos.js`; la API valida y aplica las reglas      |
-| Ítem carrito                                                   | —                           | `localStorage.carrito` (`context/carrito.js`, reglas en `logic/carrito.js`) |
+| Datos                                                                    | Origen                      | Escritura                                                                |
+|--------------------------------------------------------------------------|-----------------------------|--------------------------------------------------------------------------|
+| `compatibilidad`, `roles`, `blogs`                                       | Constantes de `semillas.js` | Solo lectura                                                             |
+| `comunas`                                                                | API REST (`GET /comunas`)   | Solo lectura (la API las carga de `comunas.csv`)                         |
+| `productos`, `usuarios`, `categorias`, `ordenes`, `itemsOrden`           | API REST (`/api/v1`)        | Con `fetch` desde `data/datos.js`; la API valida y aplica las reglas      |
+| Ítem carrito                                                             | —                           | `localStorage.carrito` (`context/carrito.js`, reglas en `logic/carrito.js`) |
 
 - Las escrituras de `datos.js` son asíncronas: llaman a la API (que aplica las reglas de negocio) y devuelven
   `{ ok, registro, mensaje }`; con `ok` en `false` no cambian nada y `mensaje` es el del servidor.
-- Claves: comuna `RM-02` (región más índice); orden `ORD-2026-0001` (la numera la API, correlativo por
+- Claves: comuna `nunoa` (su nombre en minúsculas y con guiones); orden `ORD-2026-0001` (la numera la API, correlativo por
   año de la compra); armado `ARM-<Date.now() en base 36>`; RUN con DV, sin puntos ni guion. Fechas ISO.
 - Los precios incluyen IVA (19 %). La orden guarda el precio vigente de cada ítem, porque el del
   producto puede cambiar después.
@@ -344,7 +339,9 @@ erDiagram
 - `compatibilidad` se genera con `flatMap` desde `paresDeCompatibilidad` (SKU → SKU admisibles de
   la categoría siguiente). Armado no es una relación: es el valor `armado` que comparten las líneas
   de un grupo.
-- No se almacenan derivados (total, subtotal, IVA, precio del armado, región del usuario).
+- No se almacenan derivados (total, subtotal, IVA, precio del armado).
+- No hay región: solo se guarda la comuna, porque del despacho se encarga una empresa de logística que ya tiene
+  esa información en su base de datos. Por eso `Comuna` no apunta a una región y el usuario no guarda ninguna.
 - 3NF, salvo `Blog.cuerpo` (`string[]` por simplicidad; en una base real sería Párrafo).
 
 ## 5. Reglas de validación
@@ -361,7 +358,7 @@ cada campo.
 | Correo                           | Requerido, ≤ 100, dominio `@duoc.cl`, `@profesor.duoc.cl` o `@gmail.com` (con `datalist`). Sin importar mayúsculas: se envía y se guarda en minúsculas |
 | Contraseña                       | Requerida, 4–10, `type="password"`. Al cambiarla: actual, nueva y repetición; la nueva coincide y difiere de la actual. Al editar un usuario desde el panel es opcional: vacía conserva la actual |
 | Nombre / apellidos               | Requeridos, ≤ 50 / ≤ 100                                                                   |
-| Región → comuna                  | Requeridas; la comuna se filtra por la región                                              |
+| Comuna                           | Requerida; se escoge de las que entrega `GET /comunas` (la API responde 404 con otra)      |
 | Dirección                        | Requerida, ≤ 300                                                                           |
 | Fecha de nacimiento              | Opcional                                                                                   |
 | Contacto: nombre / comentario    | Requeridos, ≤ 100 / ≤ 500                                                                  |
@@ -384,7 +381,7 @@ Entrega II. Los archivos van relativos a `src/`.
 1. Sin un campo requerido no se envía y se marca cada faltante.
 2. `190110222` se acepta; con puntos, guion o DV incorrecto (`19.011.022-3`) da «RUN inválido».
 3. Un dominio no permitido (`juan@hotmail.com`) lista los aceptados; contraseña fuera de 4–10 da error.
-4. Al cambiar la región se recargan las comunas. No se superan los máximos.
+4. La comuna se escoge de la lista que entrega la API (`GET /comunas`). No se superan los máximos.
 5. Un formulario válido agrega el usuario como Cliente y confirma. RUN o correo repetidos se rechazan.
 
 **RF-02 Iniciar sesión** · todos · `pages/Login.jsx`, `context/SesionProvider.jsx`
@@ -485,7 +482,7 @@ avisa. `/productos?categoria=…` titula la lista; un código inexistente se ign
 **RF-20 Pagar la compra** · Cliente · `pages/Checkout.jsx`, `logic/checkout.js`, `components/ResumenPedido.jsx`
 1. Carrito vacío: avisa y no muestra el formulario. Se compra sin sesión; con sesión los datos de
    envío se completan y se pueden cambiar.
-2. Nombre, apellidos, correo, región, comuna y dirección son requeridos.
+2. Nombre, apellidos, correo, comuna y dirección son requeridos.
 3. Entrega a domicilio ($4.990, gratis desde $200.000 en productos) o retiro (gratis); al elegir se
    recalculan envío, total y botón.
 4. La tarjeta se valida (Luhn, vencimiento, código) y se agrupa de a cuatro; nunca se guarda. Un
@@ -508,7 +505,7 @@ avisa. `/productos?categoria=…` titula la lista; un código inexistente se ign
 3. Una orden conserva su detalle: un producto que figura en ella no se puede eliminar (RF-10).
 
 **RF-23 Gestionar mi perfil** · todos con sesión · `pages/Perfil.jsx`
-1. RUN y tipo no se editan. Se editan nombre, apellidos, correo, fecha de nacimiento, región, comuna
+1. RUN y tipo no se editan. Se editan nombre, apellidos, correo, fecha de nacimiento, comuna
    y dirección con las validaciones de RF-01; un correo de otra cuenta se rechaza.
 2. Al guardar, el saludo del encabezado se actualiza. El cambio de contraseña se rechaza si la
    actual es incorrecta, si no coinciden o si la nueva es igual a la actual.
@@ -585,7 +582,7 @@ Catálogo, ofertas, armado y carrito llevan la barra de categorías. El home del
 indicadores (productos, críticos, usuarios, órdenes) y accesos a cada mantenedor.
 
 **RNF-09 Calidad y pruebas** · `src/**/*.test.js(x)`, `vite.config.js`
-853 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
+857 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
 renderizado, props, estado y eventos, con mocks (`vi.fn`, `vi.spyOn`, `vi.mock`). `npm run coverage`
 llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `creditos.js` y `testing/`).
 
@@ -602,8 +599,8 @@ llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `c
 
 Evaluación 1:
 
-- `contrasena` en Usuario (requerida); correo de contacto requerido; región y comuna requeridas, pero
-  solo se guarda la comuna.
+- `contrasena` en Usuario (requerida); correo de contacto requerido; la comuna es requerida y no se captura la
+  región (ver Evaluación 3).
 - `video` en Producto y `numero` como PK de Orden (detalle navegable).
 - El rol «Vendedor» pasa a llamarse «Administrador logístico».
 
@@ -628,8 +625,20 @@ Evaluación 3:
   stock (RF-26), y «Mi perfil», para editar su propia cuenta (RF-23). El detalle de un producto es su
   ficha de la tienda, enlazada desde el listado del panel. No ve «Mis compras» (ni el enlace ni la ruta):
   un historial de compras propio no es parte de su rol.
-- Región y comuna se guardan como códigos de texto (`RM`, `RM-02`), sin tablas propias. La compatibilidad
-  del asistente y los blogs siguen en `src/data/semillas.js`. Por eso un producto creado desde el panel no
+- La base tiene una tabla más que las cinco de la Figura 1: `comunas` (`codigo`, `nombre`), a la que apuntan
+  `usuarios.comuna_codigo` y `boletas.comuna_codigo` con clave foránea, así que una comuna inexistente se
+  rechaza con 404. No existe una tabla de regiones ni una columna `region`, y la API no la recibe ni la
+  entrega: del despacho se encarga una empresa de logística que ya tiene esa información en su base de datos,
+  así que al sistema le basta con guardar la comuna. El código de la comuna es su nombre en minúsculas y con
+  guiones (`nunoa`, `padre-las-casas`), no uno con la región incrustada. La interfaz las pide a `GET /comunas`
+  y muestra un único select «Comuna». Con esto el modelo cumple 3NF: antes, `usuarios.region` se deducía de la
+  comuna.
+- La base se recrea en cada arranque (`ddl-auto: create-drop`): las tablas se crean al iniciar la API, se
+  eliminan al detenerla normalmente y `CargaInicial` vuelve a cargar los datos de ejemplo. Es un entorno de
+  pruebas: los datos, incluidas las compras de una demo, no sobreviven a un reinicio, no hay migraciones y con
+  la API detenida la base queda sin tablas. Si la API se cae sin cerrarse, las tablas quedan, pero el siguiente
+  arranque las recrea igual.
+- La compatibilidad del asistente, los roles y los blogs siguen en `src/data/semillas.js`. Por eso un producto creado desde el panel no
   tiene compatibilidad: solo aparece si su categoría es el primer paso o si se omitió el paso anterior, y si
   se elige, el paso siguiente queda vacío y el asistente avisa que hay que volver o omitirlo.
 - La tienda usa el catálogo que carga el backend (`CargaInicial`: 9 categorías y un producto por categoría),
@@ -654,14 +663,14 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | Grupo                                    | Archivos | Pruebas |
 |------------------------------------------|---------:|--------:|
 | Lógica y utilidades (`logic/`, `utils/`) |       13 |     223 |
-| Datos, servicios, contextos y hooks      |       12 |     149 |
-| Componentes (incluido `layout/`)         |       27 |     148 |
-| Páginas, panel y flujos                  |       36 |     292 |
+| Datos, servicios, contextos y hooks      |       12 |     151 |
+| Componentes (incluido `layout/`)         |       27 |     147 |
+| Páginas, panel y flujos                  |       36 |     295 |
 | Casos límite (`ramas*.test.jsx`)         |        2 |      41 |
-| **Total**                                |   **90** | **853** |
+| **Total**                                |   **90** | **857** |
 
-Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,1 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 144 pruebas del backend
+Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 160 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -753,11 +762,13 @@ día siguiente.
 Para desarrollar sin contenedor de la API: `docker compose up -d` en `database/` (espera a que quede
 «healthy» con `docker compose ps`), luego `mvn spring-boot:run` y `mvn test` en `backend/` (las
 pruebas no necesitan la base). `docker compose down` detiene cada servicio; en `database/`, `down -v`
-también borra los datos. Los `.sql` o `.sh` de `database/init/` se ejecutan una sola vez, al crear la
+borra además el volumen. Los `.sql` o `.sh` de `database/init/` se ejecutan una sola vez, al crear la
 base con el volumen vacío.
 
-Al arrancar por primera vez, `CargaInicial` crea las tablas (JPA) y carga 9 categorías, 9 productos,
-3 usuarios de ejemplo (los de la sección 1) y 3 boletas; si ya hay datos, no carga nada.
+En cada arranque la API recrea las tablas (JPA, `ddl-auto: create-drop`) y `CargaInicial` carga las 78 comunas
+(de `src/main/resources/comunas.csv`), 9 categorías, 9 productos, 3 usuarios de ejemplo (los de la sección 1)
+y 3 boletas. Los datos no persisten: al detener la API las tablas se eliminan, así que el volumen de la base
+solo guarda el motor, no los datos (ver la sección 9).
 
 La conexión está en `src/main/resources/application.yml` y cada valor se cambia con `DB_HOST`,
 `DB_PORT`, `DB_NAME`, `DB_USER` o `DB_PASSWORD`. Los valores por defecto son los de desarrollo de
@@ -774,7 +785,7 @@ cliente ──JSON──▶ controller ──▶ service ──▶ repository �
 
 | Paquete (`cl.duoc.ensamblame`) | Qué hace |
 |---|---|
-| `model` | Entidades JPA: `Categoria`, `Producto`, `Usuario`, `Boleta` y `DetalleBoleta` (clave compuesta `DetalleBoletaId`), y los enum `TipoUsuario` y `TipoEntrega` |
+| `model` | Entidades JPA: `Categoria`, `Producto`, `Comuna`, `Usuario`, `Boleta` y `DetalleBoleta` (clave compuesta `DetalleBoletaId`), y los enum `TipoUsuario` y `TipoEntrega` |
 | `repository` | Interfaces `JpaRepository`: Spring genera las consultas |
 | `controller` | Recibe la petición, valida el `Request` (`@Valid`) y devuelve un `ResponseEntity` |
 | `dto.request` / `dto.response` | JSON de entrada y salida; las entidades nunca se exponen |
@@ -789,7 +800,8 @@ cliente ──JSON──▶ controller ──▶ service ──▶ repository �
 | Recurso | Método y ruta | Respuesta | Quién |
 |---|---|---|---|
 | Auth | `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh` | 200 con los tokens (401 si no sirven) | Pública |
-| | `POST /api/v1/auth/registro` | 201 con el usuario, siempre Cliente (409 si el RUN o el correo existen) | Pública |
+| | `POST /api/v1/auth/registro` | 201 con el usuario, siempre Cliente (404 si la comuna no existe, 409 si el RUN o el correo existen) | Pública |
+| Comunas | `GET /api/v1/comunas` | 200 con las 78 comunas (`codigo`, `nombre`) ordenadas por nombre | Pública |
 | Categorías | `GET /api/v1/categorias`, `GET /api/v1/categorias/{codigo}` | 200 | Pública |
 | | `POST /api/v1/categorias`, `PUT /api/v1/categorias/{codigo}` | 201 al crear, 200 al editar | Admin |
 | | `DELETE /api/v1/categorias/{codigo}` | 204 (409 si tiene productos o es un paso del asistente) | Admin |
@@ -797,12 +809,12 @@ cliente ──JSON──▶ controller ──▶ service ──▶ repository �
 | | `POST /api/v1/productos`, `PUT /api/v1/productos/{sku}` | 201 al crear, 200 al editar | Admin |
 | | `DELETE /api/v1/productos/{sku}` | 204 (409 si figura en boletas) | Admin |
 | Usuarios | `GET /api/v1/usuarios`, `GET /api/v1/usuarios/{run}` | 200 | Admin |
-| | `POST /api/v1/usuarios`, `PUT /api/v1/usuarios/{run}` | 201 al crear, 200 al editar (409 si el correo es de otra cuenta o si se cambia el rol de la propia). La contraseña es obligatoria al crear; al editar, si no viene se conserva la actual | Admin |
+| | `POST /api/v1/usuarios`, `PUT /api/v1/usuarios/{run}` | 201 al crear, 200 al editar (404 si la comuna no existe, 409 si el correo es de otra cuenta o si se cambia el rol de la propia). La contraseña es obligatoria al crear; al editar, si no viene se conserva la actual | Admin |
 | | `DELETE /api/v1/usuarios/{run}` | 204 (409 si tiene boletas o es la cuenta en sesión) | Admin |
-| | `GET /api/v1/usuarios/me`, `PUT /api/v1/usuarios/me` | 200 con la cuenta del token; el `PUT` edita sus datos y, con `contrasenaActual` y `contrasenaNueva`, la contraseña (400 si la actual no coincide, 409 si el correo es de otra cuenta; nunca cambia el RUN ni el rol) | Cualquier rol con sesión |
+| | `GET /api/v1/usuarios/me`, `PUT /api/v1/usuarios/me` | 200 con la cuenta del token; el `PUT` edita sus datos y, con `contrasenaActual` y `contrasenaNueva`, la contraseña (400 si la actual no coincide, 404 si la comuna no existe, 409 si el correo es de otra cuenta; nunca cambia el RUN ni el rol) | Cualquier rol con sesión |
 | Boletas | `GET /api/v1/boletas` (opcional `?usuario=123456785`) | 200 | Admin y Logística (todas); Cliente (solo las suyas, ignora `?usuario=`) |
 | | `GET /api/v1/boletas/{numero}` | 200 (404 si no existe o no es del cliente) | Admin y Logística; Cliente solo la suya |
-| | `POST /api/v1/boletas` | 201 (404 si falta un producto, 409 sin stock) | Pública; con token, a nombre de la cuenta |
+| | `POST /api/v1/boletas` | 201 (404 si falta un producto o la comuna, 409 sin stock) | Pública; con token, a nombre de la cuenta |
 
 **Swagger.** La documentación interactiva está en http://localhost:8080/swagger-ui.html y la especificación
 OpenAPI en `/v3/api-docs`; ambas son públicas y se apagan con `SWAGGER_ENABLED=false`. Para probar una ruta
@@ -816,7 +828,7 @@ responden 401, porque la seguridad exige sesión en toda ruta no declarada antes
 token responden 404. El identificador (código, SKU o RUN) no cambia al editar: en `PUT` manda el de la ruta.
 Las boletas solo se registran y se consultan: no hay `PUT` ni `DELETE`.
 
-`POST /api/v1/boletas` recibe el comprador (`nombre`, `correo`, `direccion`, `comuna`), `entrega`
+`POST /api/v1/boletas` recibe el comprador (`nombre`, `correo`, `direccion`, `comuna` con uno de los códigos de `GET /comunas`), `entrega`
 (`DOMICILIO` o `RETIRO`), `medioPago` y `lineas` (`sku` y `cantidad`). La cuenta compradora sale del
 token; sin token la compra es de invitado. Los precios y el envío nunca vienen del cliente. En una sola
 transacción el servidor valida el stock de todas las líneas, congela el precio vigente (con el
@@ -890,7 +902,7 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 
 - El correo se acepta con mayúsculas (`Camila@Gmail.com`), pero se guarda y se busca en minúsculas: es
   la misma cuenta al registrarse, al iniciar sesión y al comprobar si está repetido.
-- Región y comuna del usuario son texto (`RM`, `RM-02`, de hasta 10 caracteres): no hay tablas de regiones ni comunas.
+- La comuna del usuario y de la boleta es una clave foránea a `comunas`; un código inexistente da 404. No se guarda región (ver la sección 9). Un cuerpo que aún traiga `region` no falla: la API ignora el campo.
 - La contraseña se guarda **cifrada con BCrypt** y nunca aparece en las respuestas.
 - Los tokens no se pueden revocar: un token de renovación robado sirve hasta que vence (7 días).
   Tampoco hay límite de intentos de login ni cierre de sesión en el servidor (el cliente descarta
@@ -898,9 +910,9 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - El rol viaja en el token: si un administrador cambia el rol de alguien, el cambio rige al renovar
   el token de acceso (hasta 15 minutos).
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
-- `ddl-auto: update` modifica las tablas solo en desarrollo; no hay migraciones.
+- `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 144 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 160 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
   no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta.
@@ -932,7 +944,7 @@ cómo).
 |---|---|---|
 | ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.0, al día con la Evaluación 3 |
 | APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Generado; faltan los 11 pantallazos de `PANTALLAZOS.md` |
-| Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada: los 23 endpoints sobre la plantilla del curso |
+| Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada: los 24 endpoints sobre la plantilla del curso |
 | Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Generado con 42 capturas automáticas; falta el pantallazo de Docker de `PANTALLAZOS.md` |
 | Proyectos comprimidos | `entregables/comprimir.sh`, deja los `.zip` en `entregables/comprimidos/` | Se arman desde el último commit: `ensamblame-frontend.zip` y `ensamblame-backend.zip` (con `database/`) |
 
@@ -953,8 +965,9 @@ piden explicar lo mismo de forma individual.
 ### 12.3 Base de datos
 
 Modelo propuesto por el curso: `USUARIO → BOLETA → DETALLE_BOLETA ← PRODUCTO ← CATEGORIA`. `BOLETA` y
-`DETALLE_BOLETA` son la `ORDEN` y el `ITEM_ORDEN` del frontend (sección 4), con los mismos campos.
-Se mantiene MariaDB (compatible con MySQL) en `database/`.
+`DETALLE_BOLETA` son la `ORDEN` y el `ITEM_ORDEN` del frontend (sección 4), con los mismos campos. Se suma
+`COMUNA`, a la que apuntan `USUARIO` y `BOLETA` (sección 9). Se mantiene MariaDB (compatible con MySQL) en
+`database/`.
 
 ```mermaid
 erDiagram
@@ -962,7 +975,13 @@ erDiagram
   USUARIO |o--o{ BOLETA : realiza
   BOLETA ||--|{ DETALLE_BOLETA : detalla
   PRODUCTO ||--o{ DETALLE_BOLETA : figura
+  COMUNA ||--o{ USUARIO : reside
+  COMUNA ||--o{ BOLETA : despacho
 
+  COMUNA {
+    string codigo PK "nombre en minusculas y con guiones"
+    string nombre "req"
+  }
   BOLETA {
     string numero PK "ORD-AAAA-NNNN"
     string usuario FK "RUN, nulo = invitado"
@@ -970,7 +989,7 @@ erDiagram
     string nombre "req, comprador"
     string correo "req"
     string direccion "req"
-    string comuna "req, texto"
+    string comuna FK "req"
     string entrega "DOMICILIO o RETIRO"
     number costoEnvio "req, >= 0"
     string medioPago "Tarjeta terminada en NNNN"
@@ -983,7 +1002,7 @@ erDiagram
   }
 ```
 
-`CATEGORIA`, `PRODUCTO` y `USUARIO` ya existían; `BOLETA` y `DETALLE_BOLETA` están implementadas (sección 11.4). Reglas aplicadas:
+`CATEGORIA`, `PRODUCTO` y `USUARIO` ya existían; `BOLETA`, `DETALLE_BOLETA` y `COMUNA` están implementadas (sección 11.4). Reglas aplicadas:
 
 - La compra (`POST` de la boleta) es una sola transacción: valida el stock de cada línea, guarda el
   precio vigente (con el descuento aplicado), descuenta el stock y calcula el envío (domicilio $4.990,
@@ -993,7 +1012,7 @@ erDiagram
 - Integridad: no se elimina un producto con boletas ni un usuario con boletas (409, como la categoría
   con productos). Así una boleta nunca pierde su detalle (RF-22).
 - La fecha de la boleta es la del reloj de la API en `America/Santiago` (`API_TZ`, sección 11.2).
-- Las tablas las sigue creando JPA (`ddl-auto: update`) y `CargaInicial` suma 3 boletas de ejemplo.
+- Las tablas las crea JPA en cada arranque (`ddl-auto: create-drop`, sección 9) y `CargaInicial` carga las comunas, el catálogo, 3 usuarios y 3 boletas de ejemplo.
 - El correlativo se calcula leyendo la última boleta del año: dos compras simultáneas de productos
   distintos podrían pedir el mismo número. La base rechaza la segunda, que responde 409 («intenta de
   nuevo») sin cambiar nada. Es una limitación conocida.
@@ -1091,8 +1110,8 @@ que la configuración real de Jackson rechace un entero con decimales.
   administrador ve todo; Logística solo lee productos y boletas (no pide `GET /usuarios`; el nombre del cliente sale
   de la boleta); un Cliente ve solo sus boletas.
 - **Datos**: `data/datos.js` guarda en memoria lo que entrega la API, con la forma que ya usaba la interfaz
-  (`adaptadores.js` traduce `usuario`→`cliente`, `detalles`→`itemsOrden`, `""`↔`null`, y deduce la región de la
-  comuna). Carga el catálogo al abrir la app y las boletas (y, para un administrador, los usuarios) al iniciar sesión.
+  (`adaptadores.js` traduce `usuario`→`cliente`, `detalles`→`itemsOrden`, `""`↔`null`). Carga el catálogo y las
+  comunas (`GET /comunas`) al abrir la app y las boletas (y, para un administrador, los usuarios) al iniciar sesión.
   Si la API no responde, la app muestra un aviso con «Reintentar».
 - **Compra**: `POST /boletas` con `{nombre, correo, direccion, comuna, entrega, medioPago, lineas}`; el servidor
   calcula precios, envío y total, descuenta el stock y toma la cuenta del token. La pasarela de pago sigue simulada

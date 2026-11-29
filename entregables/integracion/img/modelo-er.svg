@@ -18,7 +18,7 @@
   <rect width="1040" height="720" fill="#ffffff"/>
 
   <!-- usuarios -->
-  <rect class="caja" x="20" y="20" width="300" height="302" rx="6"/>
+  <rect class="caja" x="20" y="20" width="300" height="276" rx="6"/>
   <rect class="cabecera" x="20" y="20" width="300" height="34" rx="6"/>
   <text class="titulo" x="34" y="43">usuarios</text>
   <g>
@@ -28,10 +28,9 @@
     <text class="campo" x="56" y="154">correo</text><text class="tipo" x="310" y="154" text-anchor="end">varchar(100), único</text>
     <text class="campo" x="56" y="180">contrasena</text><text class="tipo" x="310" y="180" text-anchor="end">varchar(60), BCrypt</text>
     <text class="campo" x="56" y="206">fecha_nacimiento</text><text class="tipo" x="310" y="206" text-anchor="end">date, opcional</text>
-    <text class="campo" x="56" y="232">region</text><text class="tipo" x="310" y="232" text-anchor="end">varchar(10)</text>
-    <text class="campo" x="56" y="258">comuna</text><text class="tipo" x="310" y="258" text-anchor="end">varchar(10)</text>
-    <text class="campo" x="56" y="284">direccion</text><text class="tipo" x="310" y="284" text-anchor="end">varchar(300)</text>
-    <text class="campo" x="56" y="310">tipo_usuario</text><text class="tipo" x="310" y="310" text-anchor="end">ADMIN, LOGISTICA, CLIENTE</text>
+    <text class="fk" x="30" y="232">FK</text><text class="campo" x="56" y="232">comuna_codigo</text><text class="tipo" x="310" y="232" text-anchor="end">varchar(40)</text>
+    <text class="campo" x="56" y="258">direccion</text><text class="tipo" x="310" y="258" text-anchor="end">varchar(300)</text>
+    <text class="campo" x="56" y="284">tipo_usuario</text><text class="tipo" x="310" y="284" text-anchor="end">ADMIN, LOGISTICA, CLIENTE</text>
   </g>
 
   <!-- boletas -->
@@ -45,7 +44,7 @@
     <text class="campo" x="406" y="154">nombre</text><text class="tipo" x="660" y="154" text-anchor="end">varchar(150)</text>
     <text class="campo" x="406" y="180">correo</text><text class="tipo" x="660" y="180" text-anchor="end">varchar(100)</text>
     <text class="campo" x="406" y="206">direccion</text><text class="tipo" x="660" y="206" text-anchor="end">varchar(300)</text>
-    <text class="campo" x="406" y="232">comuna</text><text class="tipo" x="660" y="232" text-anchor="end">varchar(10)</text>
+    <text class="fk" x="380" y="232">FK</text><text class="campo" x="406" y="232">comuna_codigo</text><text class="tipo" x="660" y="232" text-anchor="end">varchar(40)</text>
     <text class="campo" x="406" y="258">entrega</text><text class="tipo" x="660" y="258" text-anchor="end">DOMICILIO o RETIRO</text>
     <text class="campo" x="406" y="284">costo_envio</text><text class="tipo" x="660" y="284" text-anchor="end">decimal(12,2)</text>
     <text class="campo" x="406" y="310">medio_pago</text><text class="tipo" x="660" y="310" text-anchor="end">varchar(50)</text>
@@ -60,6 +59,15 @@
     <text class="pk" x="730" y="102">PK FK</text><text class="campo" x="772" y="102">producto_sku</text><text class="tipo" x="1010" y="102" text-anchor="end">varchar(50)</text>
     <text class="campo" x="772" y="128">cantidad</text><text class="tipo" x="1010" y="128" text-anchor="end">int, al menos 1</text>
     <text class="campo" x="772" y="154">precio_unitario</text><text class="tipo" x="1010" y="154" text-anchor="end">decimal(12,2), al comprar</text>
+  </g>
+
+  <!-- comunas: lo unico geografico que se guarda; no hay regiones (del despacho se encarga una empresa de logistica) -->
+  <rect class="caja" x="20" y="400" width="300" height="94" rx="6"/>
+  <rect class="cabecera" x="20" y="400" width="300" height="34" rx="6"/>
+  <text class="titulo" x="34" y="423">comunas</text>
+  <g>
+    <text class="pk" x="30" y="456">PK</text><text class="campo" x="56" y="456">codigo</text><text class="tipo" x="310" y="456" text-anchor="end">varchar(40), nombre con guiones</text>
+    <text class="campo" x="56" y="482">nombre</text><text class="tipo" x="310" y="482" text-anchor="end">varchar(50)</text>
   </g>
 
   <!-- categorias -->
@@ -109,6 +117,16 @@
   <text class="card" x="676" y="452">1</text>
   <text class="card" x="706" y="452">N</text>
   <text class="rel" x="695" y="482" text-anchor="middle">clasifica</text>
+
+  <path class="linea" d="M120 400 V296"/>
+  <text class="card" x="128" y="392">1</text>
+  <text class="card" x="128" y="316">N</text>
+  <text class="rel" x="128" y="358">reside en</text>
+
+  <path class="linea" d="M320 440 H345 V300 H370"/>
+  <text class="card" x="326" y="432">1</text>
+  <text class="card" x="352" y="292">N</text>
+  <text class="rel" x="352" y="372">despacho a</text>
 
   <!-- Notas -->
   <text class="nota" x="20" y="560">PK: clave primaria · FK: clave foránea</text>

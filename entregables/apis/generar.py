@@ -44,12 +44,12 @@ ENDPOINTS = [
      "contraseña."),
     ("POST", "/v1/auth/registro", "Registra una cuenta de cliente",
      '{"run": "187654327", "nombre": "Valentina", "apellidos": "Rojas Soto", "correo": "valentina@gmail.com", '
-     '"contrasena": "clave1234", "fechaNacimiento": "2000-05-14", "region": "RM", "comuna": "RM-02", '
+     '"contrasena": "clave1234", "fechaNacimiento": "2000-05-14", "comuna": "providencia", '
      '"direccion": "Av. Providencia 1234"}',
-     "201: Creado, 400: Datos inválidos, 409: RUN o correo ya registrados",
+     "201: Creado, 400: Datos inválidos, 404: No existe la comuna, 409: RUN o correo ya registrados",
      "Pública", "No", "N/A",
      "Siempre crea el rol CLIENTE. Valida el dígito verificador del RUN, el dominio del correo y la contraseña "
-     "de 4 a 10 caracteres."),
+     "de 4 a 10 caracteres. La comuna es uno de los códigos de GET /v1/comunas; no se guarda región."),
     ("POST", "/v1/auth/refresh", "Renueva los tokens",
      '{"refreshToken": "eyJhbGciOiJIUzI1NiJ9..."}',
      "200: Tokens nuevos, 400: Falta el token, 401: Token inválido, vencido o que no es de renovación",
@@ -110,12 +110,12 @@ ENDPOINTS = [
      "RUN sin puntos ni guion. Ejemplo: /v1/usuarios/123456785."),
     ("POST", "/v1/usuarios", "Crea un usuario con cualquier rol",
      'Los campos del registro más {"tipoUsuario": "LOGISTICA"}',
-     f"201: Creado, 400: Datos inválidos, {SIN_SESION}, 409: RUN o correo repetidos",
+     f"201: Creado, 400: Datos inválidos, {SIN_SESION}, 404: No existe la comuna, 409: RUN o correo repetidos",
      "Privada", "Sí", "ADMIN",
      "tipoUsuario es ADMIN, LOGISTICA o CLIENTE. La contraseña es obligatoria al crear."),
     ("PUT", "/v1/usuarios/{run}", "Edita un usuario", "El mismo cuerpo que al crear",
-     f"200: Actualizado, 400: Datos inválidos, {SIN_SESION}, 404: No encontrado, 409: Correo de otra cuenta o "
-     "cambio del propio rol",
+     f"200: Actualizado, 400: Datos inválidos, {SIN_SESION}, 404: No existe el usuario o la comuna, "
+     "409: Correo de otra cuenta o cambio del propio rol",
      "Privada", "Sí", "ADMIN",
      "El RUN no cambia (manda el de la ruta). Si la contraseña se omite o va null, se conserva la actual."),
     ("DELETE", "/v1/usuarios/{run}", "Elimina un usuario", "N/A",
@@ -127,10 +127,10 @@ ENDPOINTS = [
      "La cuenta sale del token. El frontend la pide al iniciar sesión, en «Mi perfil» y en el checkout."),
     ("PUT", "/v1/usuarios/me", "Edita la cuenta en sesión y, si se pide, su contraseña",
      '{"nombre": "Camila", "apellidos": "Soto Rojas", "correo": "camila@gmail.com", "fechaNacimiento": '
-     '"2000-05-14", "region": "RM", "comuna": "RM-04", "direccion": "Irarrazaval 2550", '
+     '"2000-05-14", "comuna": "nunoa", "direccion": "Irarrazaval 2550", '
      '"contrasenaActual": "cliente123", "contrasenaNueva": "nueva1234"}',
-     "200: Actualizada, 400: Datos inválidos o contraseña actual incorrecta, 401: Sin sesión, 409: Correo de "
-     "otra cuenta",
+     "200: Actualizada, 400: Datos inválidos o contraseña actual incorrecta, 401: Sin sesión, 404: No existe "
+     "la comuna, 409: Correo de otra cuenta",
      "Privada", "Sí", CUALQUIER_ROL,
      "Nunca cambia el RUN ni el rol. Sin cambio de contraseña, contrasenaActual y contrasenaNueva van null."),
     # Boletas
@@ -144,13 +144,19 @@ ENDPOINTS = [
      "/v1/boletas/ORD-2026-0001."),
     ("POST", "/v1/boletas", "Registra una compra",
      '{"nombre": "Camila Soto", "correo": "camila@gmail.com", "direccion": "Irarrazaval 2550", '
-     '"comuna": "RM-04", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242", '
+     '"comuna": "nunoa", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242", '
      '"lineas": [{"sku": "GPU-RTX4060", "cantidad": 2}]}',
-     "201: Creada, 400: Datos inválidos, 401: Token inválido o vencido, 404: No existe un producto, "
-     "409: Sin stock suficiente",
+     "201: Creada, 400: Datos inválidos, 401: Token inválido o vencido, 404: No existe un producto o la "
+     "comuna, 409: Sin stock suficiente",
      "Pública", "Opcional", "Todos, incluido el invitado",
      "Con token, la boleta queda a nombre de la cuenta; sin token, es de invitado. Precios, envío y total los "
      "calcula el servidor en una sola transacción, que también descuenta el stock."),
+    # Comunas
+    ("GET", "/v1/comunas", "Lista las comunas de despacho", "N/A",
+     "200: Éxito", "Pública", "No", "N/A",
+     "Son 78, ordenadas por nombre, con «codigo» (el nombre en minúsculas y con guiones, como nunoa) y "
+     "«nombre». El código es el que se envía en «comuna» al registrarse, editar un usuario o comprar. No hay "
+     "regiones: del despacho se encarga una empresa de logística que ya las conoce."),
 ]
 
 
@@ -182,7 +188,7 @@ def main():
         hoja.getColumns().getByIndex(9).Width = 2900
         hoja.getRows().getByIndex(FILA_ENCABEZADO - 1).OptimalHeight = True
 
-        # Cada fila copia el formato de la primera fila de ejemplo y despues recibe sus datos. Los 23
+        # Cada fila copia el formato de la primera fila de ejemplo y despues recibe sus datos. Los 24
         # endpoints cubren las 11 filas de ejemplo de la plantilla, asi que no queda ninguna.
         modelo = hoja.getCellRangeByName(f"D{FILA_MODELO}:L{FILA_MODELO}").getRangeAddress()
         inicio = FILA_MODELO - 1  # indice de fila (0 = fila 1)

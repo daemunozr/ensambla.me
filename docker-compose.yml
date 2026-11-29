@@ -6,8 +6,9 @@
 #   docker compose up -d --build    construye las imagenes y levanta todo (http://localhost:8081)
 #   docker compose ps               estado de los tres servicios (deben quedar "healthy")
 #   docker compose logs -f backend  registro de la API
-#   docker compose down             lo detiene (los datos quedan en el volumen)
-#   docker compose down -v          lo detiene y borra los datos
+#   docker compose down             lo detiene (la API, con ddl-auto create-drop, elimina las tablas al
+#                                   cerrarse y las recrea con datos de ejemplo en cada arranque)
+#   docker compose down -v          ademas borra el volumen de la base
 #
 # Usa este archivo o los de cada carpeta, no ambos a la vez: publican los mismos puertos. Las
 # variables se leen del .env de esta carpeta (ver .env.example), no del de cada componente.

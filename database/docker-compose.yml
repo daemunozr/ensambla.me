@@ -3,8 +3,9 @@
 # (ver .env.example).
 #
 #   docker compose up -d      levanta la base (localhost:3307 por defecto)
-#   docker compose down       la detiene (los datos quedan en el volumen)
-#   docker compose down -v    la detiene y borra los datos
+#   docker compose down       la detiene (la API, con ddl-auto create-drop, elimina las tablas al
+#                             cerrarse y las recrea con datos de ejemplo en cada arranque)
+#   docker compose down -v    ademas borra el volumen de la base
 #
 # Los scripts .sql / .sh que se pongan en ./init se ejecutan una sola vez, al
 # crear la base por primera vez (cuando el volumen esta vacio).

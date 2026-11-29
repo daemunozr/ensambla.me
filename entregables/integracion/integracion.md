@@ -68,8 +68,9 @@ reintenta hasta que esté lista.
 | `backend/` | `docker compose up -d --build` | API en `http://localhost:8080` y Swagger en `/swagger-ui.html` |
 | `frontend/` | `docker compose up -d --build` | Tienda en `http://localhost:8081` |
 
-Al arrancar por primera vez, la clase `CargaInicial` crea las tablas y carga 9 categorías, 9 productos,
-3 usuarios de ejemplo y 3 boletas. Si la base ya tiene datos, no carga nada.
+En cada arranque la API recrea las tablas (`ddl-auto: create-drop`) y la clase `CargaInicial` carga las 78
+comunas, 9 categorías, 9 productos, 3 usuarios de ejemplo y 3 boletas. Es un entorno de pruebas: las tablas se
+eliminan al detener la API, así que los datos no sobreviven a un reinicio.
 
 ## 2.2 Cuentas de ejemplo
 
@@ -113,21 +114,28 @@ inválido cuando el error es de validación; en los demás casos es `null`.
 | 400 | Un campo no cumple su validación, el JSON está mal formado o un entero llega con decimales |
 | 401 | Falta la sesión, el token es inválido o está vencido, o las credenciales del login son incorrectas |
 | 403 | El rol del token no tiene permiso para la ruta |
-| 404 | No existe el recurso (producto, categoría, usuario, boleta) o la ruta |
+| 404 | No existe el recurso (producto, categoría, usuario, boleta, comuna) o la ruta |
 | 409 | Choca con una regla de negocio: código repetido, sin stock, o se intenta eliminar algo que otros registros usan |
 | 500 | Error inesperado del servidor: se registra en el log y el cliente solo recibe «Ocurrio un error en el servidor.» |
 
 # 3. Modelo de base de datos
 
 La base es MariaDB 11.8. Las tablas las crea JPA a partir de las entidades del paquete `model` del
-backend. El modelo sigue el que propuso el curso, `USUARIO → BOLETA → DETALLE_BOLETA ← PRODUCTO ←
-CATEGORIA`. En el frontend la boleta se llama «orden» y su detalle «ítem de orden», con los mismos campos.
+backend, en cada arranque (`ddl-auto: create-drop`). El modelo sigue el que propuso el curso, `USUARIO →
+BOLETA → DETALLE_BOLETA ← PRODUCTO ← CATEGORIA`, y suma la tabla `comunas`, a la que apuntan `usuarios` y
+`boletas`. En el frontend la boleta se llama «orden» y su detalle «ítem de orden», con los mismos campos.
+
+No hay tabla de regiones ni columna `region`: del despacho se encarga una empresa de logística que ya tiene
+esa información en su base de datos, así que el sistema solo necesita guardar la comuna. Por eso `comunas`
+tiene únicamente `codigo` (su nombre en minúsculas y con guiones, como `nunoa`) y `nombre`.
 
 ![Figura 1. Modelo de datos: tablas, columnas y relaciones que crea JPA en MariaDB.](img/modelo-er.png){width=100%}
 
 | Relación | Cardinalidad | Regla |
 |----------------------|----------------|--------------------------------------------------------------|
 | `categorias` → `productos` | 1 a N | Todo producto tiene una categoría. Una categoría con productos no se elimina (409). |
+| `comunas` → `usuarios` | 1 a N | Todo usuario tiene una comuna (`comuna_codigo`, clave foránea). La base no acepta una comuna que no exista, y la API responde 404. |
+| `comunas` → `boletas` | 1 a N | La boleta guarda la comuna de despacho con la misma clave foránea. |
 | `usuarios` → `boletas` | 0..1 a N | `usuario_run` es nulo en la compra de un invitado. Un usuario con boletas no se elimina (409). |
 | `boletas` → `detalles_boleta` | 1 a 1..N | Una boleta tiene al menos una línea; el detalle se guarda junto con la boleta. |
 | `productos` → `detalles_boleta` | 1 a N | Un producto que figura en una boleta no se elimina (409), así la boleta nunca pierde su detalle. |
@@ -147,7 +155,7 @@ Reglas que aplica la base junto con el servicio:
 
 # 4. Documentación de endpoints
 
-Resumen de los 23 endpoints de la versión 1. La columna «Frontend» indica si la tienda lo usa; los que no,
+Resumen de los 24 endpoints de la versión 1. La columna «Frontend» indica si la tienda lo usa; los que no,
 quedan disponibles para Swagger y otros clientes, porque la tienda lee esos datos de la copia que ya
 cargó (sección 6).
 
@@ -176,6 +184,7 @@ cargó (sección 6).
 | GET | `/boletas` | Lista las boletas | Con sesión | Sí |
 | GET | `/boletas/{numero}` | Obtiene una boleta | Con sesión | No |
 | POST | `/boletas` | Registra una compra | Pública (token opcional) | Sí |
+| GET | `/comunas` | Lista las comunas de despacho | Pública | Sí |
 
 ## 4.1 Autenticación (`/api/v1/auth`)
 
@@ -209,15 +218,16 @@ cargó (sección 6).
 ```json
 { "run": "187654327", "nombre": "Valentina", "apellidos": "Rojas Soto",
   "correo": "valentina@gmail.com", "contrasena": "clave1234", "fechaNacimiento": "2000-05-14",
-  "region": "RM", "comuna": "RM-02", "direccion": "Av. Providencia 1234, depto 5" }
+  "comuna": "providencia", "direccion": "Av. Providencia 1234, depto 5" }
 ```
 
-- **Respuesta:** `201` (cuenta creada), `400` (datos inválidos), `409` (el RUN o el correo ya están
-  registrados).
+- **Respuesta:** `201` (cuenta creada), `400` (datos inválidos), `404` (no existe la comuna), `409` (el RUN o
+  el correo ya están registrados).
 - **Autenticación:** No (pública).
 - **Observaciones:** el rol no se puede elegir; los demás roles los crea un administrador. Se valida el
   dígito verificador del RUN (módulo 11), el dominio del correo (`duoc.cl`, `profesor.duoc.cl` o
-  `gmail.com`) y la contraseña de 4 a 10 caracteres.
+  `gmail.com`) y la contraseña de 4 a 10 caracteres. La comuna es uno de los códigos de `GET /comunas`; no se
+  pide región.
 - **Uso en el frontend:** página «Registro».
 
 #### POST `/api/v1/auth/refresh`
@@ -425,13 +435,13 @@ cargó (sección 6).
 
 ```json
 { "nombre": "Camila", "apellidos": "Soto Rojas", "correo": "camila@gmail.com",
-  "fechaNacimiento": "2000-05-14", "region": "RM", "comuna": "RM-04",
+  "fechaNacimiento": "2000-05-14", "comuna": "nunoa",
   "direccion": "Irarrazaval 2550, Nunoa", "contrasenaActual": "cliente123",
   "contrasenaNueva": "nueva1234" }
 ```
 
 - **Respuesta:** `200` (actualizada), `400` (datos inválidos, contraseña actual incorrecta o nueva igual a
-  la actual), `401`, `409` (el correo ya lo usa otra cuenta).
+  la actual), `401`, `404` (no existe la comuna), `409` (el correo ya lo usa otra cuenta).
 - **Autenticación:** Sí (cualquier rol con sesión).
 - **Observaciones:** nunca cambia el RUN ni el rol. Para cambiar la contraseña se envían
   `contrasenaActual` y `contrasenaNueva`; si no, ambas van `null`. El token sigue siendo válido aunque
@@ -469,12 +479,12 @@ cargó (sección 6).
 
 ```json
 { "nombre": "Camila Soto", "correo": "camila@gmail.com", "direccion": "Irarrazaval 2550, Nunoa",
-  "comuna": "RM-04", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242",
+  "comuna": "nunoa", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242",
   "lineas": [ { "sku": "GPU-RTX4060", "cantidad": 2 } ] }
 ```
 
 - **Respuesta:** `201` (boleta creada), `400` (datos inválidos), `401` (se envió un token inválido o
-  vencido), `404` (no existe un producto), `409` (sin stock suficiente).
+  vencido), `404` (no existe un producto o la comuna), `409` (sin stock suficiente).
 - **Autenticación:** opcional. Con token, la boleta queda a nombre de la cuenta; sin token, es de
   invitado. La cuenta sale siempre del token, nunca del cuerpo.
 - **Observaciones:** el cliente solo envía SKU y cantidad. Precios, envío y total los calcula el servidor
@@ -483,13 +493,36 @@ cargó (sección 6).
 ```json
 { "numero": "ORD-2026-0004", "usuario": "123456785", "fecha": "2026-11-22",
   "nombre": "Camila Soto", "correo": "camila@gmail.com", "direccion": "Irarrazaval 2550, Nunoa",
-  "comuna": "RM-04", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242",
+  "comuna": "nunoa", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242",
   "detalles": [ { "sku": "GPU-RTX4060", "nombreProducto": "NVIDIA GeForce RTX 4060 8 GB",
                   "cantidad": 2, "precioUnitario": 359991.00, "subtotal": 719982.00 } ],
   "subtotal": 719982.00, "costoEnvio": 0.00, "total": 719982.00, "neto": 605027.00, "iva": 114955.00 }
 ```
 
 - **Uso en el frontend:** página «Checkout», al confirmar el pago.
+
+## 4.6 Comunas (`/api/v1/comunas`)
+
+#### GET `/api/v1/comunas`
+
+- **Descripción:** lista las comunas de despacho, ordenadas por nombre.
+- **Método HTTP:** `GET`
+- **Datos de entrada:** ninguno.
+- **Respuesta:** `200` con las 78 comunas.
+
+```json
+[ { "codigo": "alto-hospicio", "nombre": "Alto Hospicio" },
+  { "codigo": "nunoa", "nombre": "Nunoa" },
+  { "codigo": "vina-del-mar", "nombre": "Vina del Mar" } ]
+```
+
+- **Autenticación:** No (pública): el registro la necesita antes de que exista una sesión. Solo se lee; no hay
+  rutas para crear, editar ni eliminar comunas.
+- **Observaciones:** el `codigo` es el que se envía en `comuna` al registrarse, editar un usuario o comprar; uno
+  inexistente responde 404. La lista sale de `comunas.csv`, que `CargaInicial` carga en cada arranque. No hay
+  regiones: del despacho se encarga una empresa de logística que ya las conoce.
+- **Uso en el frontend:** el select «Comuna» de «Registro», «Mi perfil», «Checkout» y del formulario de usuarios
+  del panel.
 
 # 5. Seguridad de la comunicación
 
@@ -533,7 +566,7 @@ tiene una sola responsabilidad (Figura 2).
 |-----------------|-------------------------|----------------------------------------------------------|
 | Cliente HTTP | `services/api.js` | Arma cada petición con la URL base (`VITE_API_URL`) y el token; renueva el token una vez ante un 401; nunca lanza: devuelve `{ ok, estado, datos }` o `{ ok: false, estado, mensaje, errores }`. |
 | Recursos | `services/recursos.js` | Una función por endpoint (`listarProductos`, `comprar`, `editarMiCuenta`…). |
-| Adaptadores | `services/adaptadores.js` | Traducen entre la forma de la API y la de la interfaz: `""` ↔ `null`, `detalles` → ítems de orden, correo en minúsculas, región deducida de la comuna. |
+| Adaptadores | `services/adaptadores.js` | Traducen entre la forma de la API y la de la interfaz: `""` ↔ `null`, `detalles` → ítems de orden, correo en minúsculas, `registroParaApi` y `perfilParaApi` envían solo la comuna. |
 | Datos | `data/datos.js` | Guarda en memoria lo que entregó la API y expone lectura síncrona y escritura (`crearProducto`, `crearOrden`…). |
 | Contextos | `context/DatosProvider.jsx` y `SesionProvider.jsx` | Disparan la carga, avisan a la interfaz de cada cambio y manejan el inicio y el cierre de sesión. |
 
@@ -541,13 +574,13 @@ tiene una sola responsabilidad (Figura 2).
 
 | Pantalla o acción | Endpoints | Qué hace la interfaz con la respuesta |
 |----------------------|------------------------------------|------------------------------------------|
-| Abrir la tienda (cualquier ruta) | `GET /productos` y `GET /categorias`, en paralelo | Guarda el catálogo en memoria. Si falla, muestra «No pudimos cargar la tienda» con un botón «Reintentar». |
+| Abrir la tienda (cualquier ruta) | `GET /productos`, `GET /categorias` y `GET /comunas`, en paralelo | Guarda el catálogo y las comunas en memoria. Si falla, muestra «No pudimos cargar la tienda» con un botón «Reintentar». |
 | Iniciar sesión | `POST /auth/login` y luego `GET /usuarios/me` | Guarda los tokens en `sessionStorage` y completa el nombre en el encabezado. Un 401 muestra «Correo o contrasena incorrectos.». |
 | Después de iniciar sesión | `GET /boletas` y, si es administrador, `GET /usuarios`, en paralelo | Llena «Mis compras», «Órdenes», «Reportes» y «Usuarios». |
-| Registro | `POST /auth/registro` | Confirma la cuenta creada o muestra el mensaje del servidor (por ejemplo, RUN repetido). |
+| Registro | `POST /auth/registro` | El select «Comuna» usa las comunas ya cargadas. Confirma la cuenta creada o muestra el mensaje del servidor (por ejemplo, RUN repetido). |
 | Mi perfil | `GET /usuarios/me` y `PUT /usuarios/me` | Muestra y guarda los datos; refleja el nombre nuevo en la sesión. |
-| Checkout | Con sesión, `GET /usuarios/me`; al pagar, `POST /boletas`, luego `GET /productos`, `GET /categorias` y `GET /boletas` | Rellena los datos del comprador, registra la compra, muestra la boleta y vuelve a leer el stock. |
-| Panel › Productos | `POST`, `PUT` o `DELETE /productos…`, luego `GET /productos` y `GET /categorias` | Vuelve al listado con el aviso «se guardo correctamente» o muestra el error del servidor. |
+| Checkout | Con sesión, `GET /usuarios/me`; al pagar, `POST /boletas`, luego el catálogo (`GET /productos`, `GET /categorias` y `GET /comunas`) y `GET /boletas` | Rellena los datos del comprador, registra la compra, muestra la boleta y vuelve a leer el stock. |
+| Panel › Productos | `POST`, `PUT` o `DELETE /productos…`, luego el catálogo (`GET /productos`, `GET /categorias` y `GET /comunas`) | Vuelve al listado con el aviso «se guardo correctamente» o muestra el error del servidor. |
 | Panel › Categorías | `POST`, `PUT` o `DELETE /categorias…`, luego el catálogo | Igual que productos. |
 | Panel › Usuarios | `POST`, `PUT` o `DELETE /usuarios…`, luego `GET /boletas` y `GET /usuarios` | Igual que productos. |
 | Catálogo, ficha, carrito, asistente, órdenes, críticos y reportes | Ninguno propio | Leen la copia en memoria: navegar entre ellas no genera peticiones. |
@@ -555,9 +588,9 @@ tiene una sola responsabilidad (Figura 2).
 
 ## 6.3 Flujo de datos de las operaciones principales
 
-**Carga de la tienda.** Al abrir cualquier página, `DatosProvider` pide productos y categorías en
+**Carga de la tienda.** Al abrir cualquier página, `DatosProvider` pide productos, categorías y comunas en
 paralelo (`Promise.all`). Mientras llegan muestra «Cargando…». Con la respuesta, `data/datos.js` convierte
-cada producto con su adaptador y lo guarda en memoria; desde ese momento la interfaz lee sin esperar a la
+cada producto con su adaptador y lo guarda en memoria, junto con las categorías y las comunas; desde ese momento la interfaz lee sin esperar a la
 red. Si había una sesión guardada, pide también sus boletas.
 
 **Inicio de sesión.** `SesionProvider` envía el correo en minúsculas y la contraseña a `/auth/login`. Con
@@ -582,7 +615,7 @@ cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin 
 
 ## 6.4 Por qué el flujo de datos es eficiente
 
-- **Pocas peticiones.** Abrir la tienda cuesta dos peticiones en paralelo (más las boletas, si ya había
+- **Pocas peticiones.** Abrir la tienda cuesta tres peticiones en paralelo (más las boletas, si ya había
   sesión), e iniciar sesión, tres o cuatro. Después, navegar por el catálogo, la ficha, el carrito, el
   asistente o los reportes no genera ninguna, porque esas vistas leen la copia en memoria.
 - **Respuestas que bastan.** Cada producto trae el nombre de su categoría y cada boleta trae su detalle,
@@ -591,7 +624,8 @@ cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin 
   el número en una sola transacción. El cliente no puede manipular el precio y la petición es mínima.
 - **Recarga solo lo que cambió.** Después de cambiar productos o categorías se recarga el catálogo, y
   después de cambiar usuarios, las boletas y los usuarios. Solo la compra recarga las dos partes, porque
-  cambia el stock y agrega una boleta.
+  cambia el stock y agrega una boleta. El catálogo se lee junto con las comunas, así que cada recarga del
+  catálogo vuelve a pedir también esa lista pública y pequeña (78 filas).
 - **Validación en los dos lados.** El frontend valida con las mismas reglas que la API (por ejemplo, el
   precio con hasta 2 decimales), así un error de formato se detecta antes de enviar. La API valida de
   nuevo, porque no confía en el cliente.
@@ -615,29 +649,30 @@ cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin 
 
 ## 7.1 Pruebas automatizadas
 
-**Backend: 144 pruebas, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc; corrida
-del 22-11-2026). No usan MariaDB: las de servicio simulan los repositorios y las que arrancan la
+**Backend: 160 pruebas, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc; corrida
+del 29-11-2026). No usan MariaDB: las de servicio simulan los repositorios y las que arrancan la
 aplicación completa usan H2 en memoria.
 
 | Clase | Pruebas | Qué comprueba |
 |---------------------------------|-----------:|-------------------------------------------------------|
-| `AuthControllerTest` | 7 | Login, registro y renovación por HTTP: 200, 201, 400, 401 y 409 |
+| `AuthControllerTest` | 8 | Login, registro y renovación por HTTP: 200, 201, 400, 401 y 409; el registro sin comuna da 400 y la respuesta no trae región |
 | `BoletaControllerTest` | 11 | Compra de invitado y con cuenta, validaciones, sin stock, y que un cliente solo vea lo suyo |
 | `ProductoControllerTest` | 7 | Productos por HTTP: 201, 204, 400 por campo y por JSON mal formado, 404 y 409 |
 | `RutasVersionadasTest` | 8 | Cada recurso responde en `/api/v1` y la ruta sin versión ya no existe |
 | `ResponseEntityHandlerTest` | 6 | Cada excepción se convierte en su `ErrorResponse` |
 | `JwtServiceTest` | 10 | Tokens de acceso y renovación: tipo, vencimiento, firma HS256, firma alterada, otra clave |
-| `SeguridadWebTest` | 15 | Las rutas con el filtro de seguridad real: 200, 401 y 403 según el rol |
+| `SeguridadWebTest` | 16 | Las rutas con el filtro de seguridad real: 200, 401 y 403 según el rol; las comunas se ven sin sesión |
 | `AuthServiceTest` | 8 | Credenciales, mismo error para correo o contraseña, registro siempre Cliente, renovación |
-| `BoletaServiceTest` | 20 | Precio congelado con descuento, envío, IVA, stock, correlativo y transacción sin cambios si falla |
+| `BoletaServiceTest` | 22 | Precio congelado con descuento, envío, IVA, stock, correlativo, transacción sin cambios si falla y comuna inexistente sin tocar el stock |
 | `CategoriaServiceTest` | 9 | Código repetido, categoría con productos, y pasos del asistente que no se eliminan y se conservan al editar |
+| `ComunaServiceTest` | 4 | Lista de comunas, búsqueda por código y comuna inexistente (404) |
 | `ProductoServiceTest` | 7 | SKU repetido, categoría inexistente, el SKU no cambia al editar, producto con boletas |
-| `UsuarioServiceTest` | 20 | Contraseña cifrada y nunca en la respuesta, RUN, correo único, contraseña opcional al editar, propia cuenta y perfil |
-| `SwaggerTest` | 9 | Arranca la aplicación con H2: toda ruta documentada, y un entero con decimales responde 400 |
+| `UsuarioServiceTest` | 23 | Contraseña cifrada y nunca en la respuesta, RUN, correo único, contraseña opcional al editar, propia cuenta, perfil y comuna inexistente |
+| `SwaggerTest` | 14 | Arranca la aplicación con H2: toda ruta documentada, un entero con decimales responde 400, las 78 comunas de la carga inicial, y el registro y la compra con comuna inexistente responden 404 |
 | `ValidadorRunTest` | 7 | Dígito verificador del RUN (módulo 11) |
 
-**Frontend: 853 pruebas en 90 archivos, todas en verde** (`cd frontend && npm run test:run`, Vitest y
-Testing Library; corrida del 22-11-2026). Las páginas se prueban contra `src/testing/apiFalsa.js`, un
+**Frontend: 857 pruebas en 90 archivos, todas en verde** (`cd frontend && npm run test:run`, Vitest y
+Testing Library; corrida del 29-11-2026). Las páginas se prueban contra `src/testing/apiFalsa.js`, un
 `fetch` simulado con los mismos endpoints, permisos y errores que el backend (401, 403, 409, stock,
 boletas por cuenta). Así cada prueba recorre el camino real de la integración: página, contexto, datos,
 adaptador y cliente HTTP. `services/api.test.js` prueba además el cliente HTTP: cabecera del token,
@@ -684,17 +719,25 @@ real de cada petición.
 | 31 | Producto con boletas | `DELETE /productos/SSD-NVME-1TB` | 409 | 409 «No se puede eliminar el producto SSD-NVME-1TB: figura en boletas.» |
 | 32 | CORS desde el frontend | `OPTIONS /productos` desde `http://localhost:5173` | 200 con cabeceras CORS | 200, `Access-Control-Allow-Origin: http://localhost:5173`, métodos GET, POST, PUT y DELETE, cabeceras `authorization` y `content-type` |
 | 33 | CORS desde otro sitio | `OPTIONS /productos` desde `http://malo.com` | Rechazado | 403 sin cabeceras CORS |
+| 34 | Comunas sin sesión | `GET /comunas` | 200 con las 78, sin región | 200 con 78 comunas, de `alto-hospicio` a `vina-del-mar`, cada una con solo `codigo` y `nombre` |
+| 35 | Registro sin región | `POST /auth/registro` con `comuna` y sin `region` | 201 | 201 con `"comuna": "vina-del-mar"` y sin clave `region` |
+| 36 | Comuna inexistente al registrarse | `POST /auth/registro`, comuna `RM-04` | 404 | 404 «No existe la comuna RM-04.» |
+| 37 | Comuna inexistente al comprar | `POST /boletas`, comuna `no-existe` | 404 y stock intacto | 404 «No existe la comuna no-existe.»; el stock de PER-KB-MECH sigue en 25 |
+| 38 | Compra con una comuna válida | `POST /boletas` (invitado), comuna `padre-las-casas` | 201 | 201 ORD-2026-0004 con `"comuna": "padre-las-casas"`; stock de PER-KB-MECH de 25 a 24 |
 
-Las 33 peticiones respondieron lo esperado.
+Las 33 primeras se ejecutaron el 22-11-2026 y las filas 34 a 38 el 29-11-2026, al reemplazar las regiones por la
+tabla `comunas` (API con H2 y la carga inicial). Las 38 peticiones respondieron lo esperado. Ese día también se
+comprobó en MariaDB que la base rechaza borrar una comuna en uso (error 1451) y asignar una inexistente a un
+usuario (error 1452).
 
 ## 7.3 Verificación desde el frontend
 
 Las siguientes capturas muestran la interfaz junto a la pestaña «Red» de las herramientas de desarrollo
 del navegador, con el sistema levantado en Docker sobre MariaDB.
 
-> **Pantallazo pendiente: `img/01-swagger.png`.** Swagger UI con los cinco grupos de endpoints.
+> **Pantallazo pendiente: `img/01-swagger.png`.** Swagger UI con los seis grupos de endpoints.
 
-*Figura 3. Swagger UI documenta los 23 endpoints de la versión 1.*
+*Figura 3. Swagger UI documenta los 24 endpoints de la versión 1.*
 
 > **Pantallazo pendiente: `img/02-catalogo.png`.** Catálogo con `GET /api/v1/productos` en 200.
 
@@ -764,11 +807,11 @@ ella (la última fila, con Docker). Cada flujo se comprobó en la interfaz y en 
 
 # 8. Conclusiones y limitaciones conocidas
 
-La API expone el CRUD de categorías, productos y usuarios, la compra y la consulta de boletas, y la
-autenticación, todo versionado en `/api/v1` y documentado en Swagger. El frontend la consume a través de
+La API expone el CRUD de categorías, productos y usuarios, la compra y la consulta de boletas, la lista de
+comunas y la autenticación, todo versionado en `/api/v1` y documentado en Swagger. El frontend la consume a través de
 una sola capa de servicios que agrega el token, renueva la sesión y convierte los errores, y guarda los
-datos en memoria para que la navegación no dependa de la red. Las 144 pruebas del backend, las 853 del
-frontend y las 33 peticiones de la sección 7.2 confirman que la comunicación funciona, incluidos los
+datos en memoria para que la navegación no dependa de la red. Las 160 pruebas del backend, las 857 del
+frontend y las 38 peticiones de la sección 7.2 confirman que la comunicación funciona, incluidos los
 casos de error.
 
 Limitaciones conocidas:
@@ -776,6 +819,7 @@ Limitaciones conocidas:
 - Los tokens no se pueden revocar: un token de renovación robado sirve hasta que vence (7 días).
 - No hay límite de intentos de inicio de sesión.
 - Un cambio de rol se aplica cuando el usuario renueva su token, no al instante.
-- Las tablas las crea JPA (`ddl-auto: update`), sin migraciones versionadas.
+- Las tablas las crea JPA en cada arranque (`ddl-auto: create-drop`), sin migraciones versionadas: es un entorno
+  de pruebas y los datos, incluidas las compras de una demo, se pierden al detener la API.
 - El correlativo de la boleta se calcula leyendo la última del año: dos compras simultáneas podrían pedir
   el mismo número. La base rechaza la segunda, que responde 409 sin cambiar nada.

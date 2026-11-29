@@ -194,7 +194,7 @@ Completa los datos:
 - **Correo:** solo se aceptan los dominios `@duoc.cl`, `@profesor.duoc.cl` y `@gmail.com`.
 - **Contraseña:** de 4 a 10 caracteres.
 - **Fecha de nacimiento:** opcional.
-- **Región**, **Comuna** y **Dirección:** la lista de comunas cambia según la región elegida.
+- **Comuna** y **Dirección:** la comuna se elige de la lista (están todas, ordenadas por nombre); no se pide región.
 
 **Figura 5**
 
@@ -401,7 +401,7 @@ puede cambiar la cantidad de cada línea, eliminar una línea o quitar un armado
 Pulsa «Ir a pagar». Con la sesión iniciada, los datos de envío ya vienen completos; sin sesión, se
 escriben a mano.
 
-1. Revisa o completa nombre, apellidos, correo, región, comuna y dirección.
+1. Revisa o completa nombre, apellidos, correo, comuna y dirección.
 2. Elige la entrega: despacho a domicilio ($4.990, gratis desde $200.000 en productos) o retiro en tienda
    (gratis).
 3. Escribe los datos de la tarjeta. El pago es **simulado**: no se cobra nada y la tarjeta no se guarda.
