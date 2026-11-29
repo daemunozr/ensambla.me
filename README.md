@@ -675,7 +675,7 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | **Total**                                |   **90** | **873** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 227 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 230 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -720,9 +720,11 @@ Si cambia `style.css` o el marcado, conviene repetir la revisión.
 ## 11. Backend (API REST)
 
 API REST con **Spring Boot 4.1.2**, **Java 21** y **MariaDB** en Docker, para categorías, productos,
-usuarios y boletas. El frontend la usa desde la Evaluación 3 (sección 12.8). Con Docker, CORS admite
-`http://localhost:8081` (frontend en Docker) y `http://localhost:5173` (Vite). Con `mvn spring-boot:run`
-admite solo 5173 (`app.cors.origen` en `application.yml`, o la variable `APP_CORS_ORIGEN`).
+usuarios y boletas. El frontend la usa desde la Evaluación 3 (sección 12.8). CORS admite por defecto
+`http://localhost:8081` (frontend en Docker) y `http://localhost:5173` (Vite), tanto con Docker como con
+`mvn spring-boot:run`; se cambian con `app.cors.origen` en `application.yml` o con la variable `APP_CORS_ORIGEN`
+(`CORS_ORIGEN` en los `.env`). Cualquier otro origen recibe 403, también `http://127.0.0.1:5173`: para el
+navegador es distinto de `localhost`.
 La API se documenta con Swagger (sección 11.4). Lo que falta para la Evaluación 3 (los documentos) está en la [sección 12](#12-evaluación-3-estado-y-entregables).
 
 ### 11.1 Requisitos
@@ -937,10 +939,11 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 227 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 230 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
-  no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta; `SesionesTest`
+  no entra en la imagen) para revisar la especificación OpenAPI, recorrer login → token → consulta y comprobar el CORS
+  por defecto; `SesionesTest`
   recorre por HTTP el ciclo de las sesiones (rotación, reutilización, logout, cascada al eliminar una cuenta y 8
   renovaciones simultáneas con el mismo token); `EsquemaTest`
   hace lo mismo para comprobar las restricciones y las claves foráneas del esquema que Hibernate crea.
@@ -1136,8 +1139,8 @@ Implementada con `spring-boot-starter-security` y `jjwt` 0.12.6:
   de la URL, así que un cliente no puede hacerse pasar por otro.
 - Un administrador no puede eliminar su propia cuenta ni cambiarle el rol (409): la cuenta del token se
   compara con la de la ruta. Así nadie deja el sistema sin administrador por error.
-- CORS permite los orígenes del frontend (`http://localhost:5173` y `http://localhost:8081`) y la cabecera
-  `Authorization`.
+- CORS permite por defecto los orígenes del frontend (`http://localhost:5173` y `http://localhost:8081`, también
+  sin Docker) y la cabecera `Authorization`.
 
 ### 12.6 Swagger
 

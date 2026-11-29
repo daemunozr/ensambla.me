@@ -3,6 +3,7 @@ package cl.duoc.ensamblame;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -323,6 +324,41 @@ class SwaggerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.estado").value(406))
                 .andExpect(jsonPath("$.mensaje").value("La API solo responde application/json."));
+    }
+
+    // CORS con el valor por defecto del application.yml: esta clase no fija app.cors.origen, a diferencia de
+    // SeguridadWebTest. Con solo el 5173, la tienda servida en Docker (8081) no podia llamar a una API levantada
+    // con mvn spring-boot:run: el preflight daba 403.
+
+    @Test
+    void elFrontendEnDockerYElDeViteEstanPermitidosPorDefecto() throws Exception {
+        for (String origen : new String[] {"http://localhost:8081", "http://localhost:5173"}) {
+            mockMvc.perform(options("/api/v1/productos")
+                            .header("Origin", origen)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "authorization,content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origen));
+        }
+    }
+
+    @Test
+    void lasRespuestasRealesTambienLlevanLaCabeceraCorsDelFrontendEnDocker() throws Exception {
+        // El navegador la exige en la respuesta de la peticion, no solo en el preflight.
+        mockMvc.perform(get("/api/v1/categorias").header("Origin", "http://localhost:8081"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:8081"));
+    }
+
+    @Test
+    void otrosOrigenesSiguenBloqueadosAunqueSeanLocales() throws Exception {
+        // 127.0.0.1 es otro origen distinto de localhost para el navegador.
+        for (String origen : new String[] {"http://127.0.0.1:5173", "http://localhost:3000", "http://sitio-ajeno.com"}) {
+            mockMvc.perform(options("/api/v1/productos")
+                            .header("Origin", origen)
+                            .header("Access-Control-Request-Method", "POST"))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test
