@@ -4,20 +4,29 @@ import cl.duoc.ensamblame.dto.response.ErrorResponse;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -27,7 +36,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * Convierte todas las excepciones en un ResponseEntity con un ErrorResponse, para que los
  * controladores no necesiten try/catch. Extiende ResponseEntityExceptionHandler, que ya
- * conoce las excepciones de Spring MVC; aqui se personalizan dos y se agregan las propias.
+ * conoce las excepciones de Spring MVC; aqui se personalizan algunas, se agregan las propias y
+ * handleExceptionInternal pasa al mismo formato las que Spring responde como ProblemDetail.
  */
 @RestControllerAdvice
 public class ResponseEntityHandler extends ResponseEntityExceptionHandler {
@@ -106,6 +116,50 @@ public class ResponseEntityHandler extends ResponseEntityExceptionHandler {
         }
         log.warn("Choque entre transacciones simultaneas: {}", NestedExceptionUtils.getMostSpecificCause(ex).getMessage());
         return crear(HttpStatus.CONFLICT, MENSAJE_CHOQUE, null);
+    }
+
+    /**
+     * Las excepciones de Spring MVC que no se personalizan arriba (405, 415, 406, un parametro que falta...) las
+     * responde la clase base con un ProblemDetail: application/problem+json, un detail en ingles y, en un 500, el
+     * mensaje de la excepcion. Aqui salen con el mismo formato que todos los demas errores y sin repetir lo que
+     * envio el cliente. Se conservan las cabeceras del protocolo (Allow en un 405, Accept en un 415) y se fija
+     * application/json, para que el cuerpo sea JSON aunque el Accept del cliente lo excluya (un 406).
+     */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
+            HttpStatusCode statusCode, WebRequest request) {
+        ResponseEntity<Object> respuesta = super.handleExceptionInternal(ex, body, headers, statusCode, request);
+        if (respuesta == null || !(respuesta.getBody() instanceof ProblemDetail)) {
+            return respuesta;
+        }
+        if (statusCode.is5xxServerError()) {
+            log.error("Error no controlado", ex);
+        }
+        HttpHeaders cabeceras = new HttpHeaders();
+        cabeceras.putAll(respuesta.getHeaders());
+        cabeceras.setContentType(MediaType.APPLICATION_JSON);
+        ErrorResponse cuerpo = new ErrorResponse(statusCode.value(), mensajeDe(ex, statusCode), null, LocalDateTime.now());
+        return new ResponseEntity<>(cuerpo, cabeceras, statusCode);
+    }
+
+    private String mensajeDe(Exception ex, HttpStatusCode estado) {
+        if (ex instanceof HttpRequestMethodNotSupportedException e) {
+            Set<HttpMethod> permitidos = e.getSupportedHttpMethods();
+            String lista = permitidos == null || permitidos.isEmpty() ? ""
+                    : " Metodos permitidos: " + permitidos.stream().map(HttpMethod::name).sorted()
+                            .collect(Collectors.joining(", ")) + ".";
+            return "Este metodo no esta permitido en la ruta." + lista;
+        }
+        if (ex instanceof HttpMediaTypeNotSupportedException) {
+            return "El tipo de contenido no esta soportado. Usa application/json.";
+        }
+        if (ex instanceof HttpMediaTypeNotAcceptableException) {
+            return "La API solo responde application/json.";
+        }
+        if (ex instanceof MissingServletRequestParameterException e) {
+            return "Falta el parametro " + e.getParameterName() + ".";
+        }
+        return estado.is5xxServerError() ? "Ocurrio un error en el servidor." : "La solicitud no es valida.";
     }
 
     /** Cualquier otro error: se registra en el log y el cliente solo recibe un mensaje general. */

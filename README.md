@@ -670,7 +670,7 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | **Total**                                |   **90** | **869** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 191 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 199 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -858,7 +858,8 @@ jjwt descarta los bits sobrantes del base64 de la firma, que sigue siendo la mis
 (no permite falsificar nada). Con un rol sin permiso responde 403. Un error de login no distingue entre correo
 inexistente y contraseña incorrecta.
 
-Los errores tienen el formato `ErrorResponse`:
+Los errores tienen siempre el formato `ErrorResponse`, también los que genera Spring (405, 415, 406), que por
+defecto responderían `application/problem+json` con el detalle en inglés:
 
 ```json
 { "estado": 400, "mensaje": "Hay campos invalidos.",
@@ -872,7 +873,10 @@ Los errores tienen el formato `ErrorResponse`:
 | 401 | Falta la sesión, el token es inválido o está vencido, o las credenciales del login son incorrectas |
 | 403 | La sesión es válida pero el rol no tiene permiso para esa ruta |
 | 404 | El registro, la categoría de un producto o la ruta no existen |
+| 405 | El método HTTP no está permitido en la ruta (la cabecera `Allow` lista los que sí) |
+| 406 | El `Accept` pide un formato que la API no produce; el error se entrega igual como JSON |
 | 409 | Código, SKU, RUN o correo repetido; categoría con productos o del asistente; producto o usuario con boletas; eliminar la propia cuenta o cambiarle el rol; sin stock; dos escrituras simultáneas que chocan en la base (la compra se repite sola hasta 5 veces antes de responderlo) |
+| 415 | El `Content-Type` no es `application/json` (la cabecera `Accept` lista los admitidos) |
 | 500 | Error inesperado (el detalle solo queda en el log) |
 
 Una lectura pública no necesita token. Una escritura sí: primero se inicia sesión con una cuenta de
@@ -915,7 +919,7 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 191 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 199 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
   no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta; `EsquemaTest`

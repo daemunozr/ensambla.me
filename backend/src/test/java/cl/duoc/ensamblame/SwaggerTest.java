@@ -1,8 +1,11 @@
 package cl.duoc.ensamblame;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -284,6 +287,41 @@ class SwaggerTest {
                     .andExpect(jsonPath("$.errores.sku")
                             .value("El SKU solo admite letras, numeros, guiones y guiones bajos."));
         }
+    }
+
+    @Test
+    void unMetodoNoPermitidoResponde405ConElFormatoDeErrorDeLaApi() throws Exception {
+        // Spring lo respondia como application/problem+json, sin "mensaje".
+        mockMvc.perform(delete("/api/v1/auth/login"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "POST"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.estado").value(405))
+                .andExpect(jsonPath("$.mensaje").value("Este metodo no esta permitido en la ruta. Metodos permitidos: POST."))
+                .andExpect(jsonPath("$.errores").isEmpty());
+    }
+
+    @Test
+    void unTipoDeContenidoNoSoportadoResponde415ConElFormatoDeErrorDeLaApi() throws Exception {
+        String token = tokenDeAdmin();
+
+        mockMvc.perform(post("/api/v1/productos").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.TEXT_PLAIN).content("hola"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().exists("Accept"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.estado").value(415))
+                .andExpect(jsonPath("$.mensaje").value("El tipo de contenido no esta soportado. Usa application/json."));
+    }
+
+    @Test
+    void unaRespuestaQueLaApiNoProduceResponde406PeroElCuerpoSigueSiendoJson() throws Exception {
+        // El cliente pide XML: no hay con que escribirlo, pero el error se entrega igual como JSON.
+        mockMvc.perform(get("/api/v1/productos").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.estado").value(406))
+                .andExpect(jsonPath("$.mensaje").value("La API solo responde application/json."));
     }
 
     @Test
