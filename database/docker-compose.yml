@@ -8,7 +8,9 @@
 #   docker compose down -v    ademas borra el volumen de la base
 #
 # Los scripts .sql / .sh que se pongan en ./init se ejecutan una sola vez, al
-# crear la base por primera vez (cuando el volumen esta vacio).
+# crear la base por primera vez (cuando el volumen esta vacio). Hoy ./init esta vacio a
+# proposito: la API crea el esquema y sus restricciones CHECK desde las entidades
+# (ddl-auto create-drop), y un script de aqui lo descartaria Hibernate al arrancar.
 #
 # Es independiente de backend/ y frontend/: sin container_name ni redes compartidas, y con un
 # nombre de proyecto fijo para no mezclarse con otros proyectos que tengan una carpeta "database".

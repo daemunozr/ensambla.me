@@ -670,7 +670,7 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | **Total**                                |   **90** | **868** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 180 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 191 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -764,7 +764,8 @@ Para desarrollar sin contenedor de la API: `docker compose up -d` en `database/`
 «healthy» con `docker compose ps`), luego `mvn spring-boot:run` y `mvn test` en `backend/` (las
 pruebas no necesitan la base). `docker compose down` detiene cada servicio; en `database/`, `down -v`
 borra además el volumen. Los `.sql` o `.sh` de `database/init/` se ejecutan una sola vez, al crear la
-base con el volumen vacío.
+base con el volumen vacío; hoy la carpeta está vacía a propósito, porque el esquema y sus restricciones salen de
+las entidades (sección 12.3).
 
 En cada arranque la API recrea las tablas (JPA, `ddl-auto: create-drop`) y `CargaInicial` carga las 78 comunas
 (de `src/main/resources/comunas.csv`), 9 categorías, 9 productos, 3 usuarios de ejemplo (los de la sección 1)
@@ -914,10 +915,11 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 180 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 191 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
-  no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta.
+  no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta; `EsquemaTest`
+  hace lo mismo para comprobar las restricciones y las claves foráneas del esquema que Hibernate crea.
   H2 no reproduce los choques entre transacciones de MariaDB 11.8, así que `BoletaReintentoTest` los
   simula con un espía y la corrección se comprobó además a mano contra MariaDB real (sección 12.3).
 
@@ -1028,6 +1030,28 @@ erDiagram
   unidad; antes de esto, 8 de 9 respondían 500. El manejador de errores responde 409, y no 500, a cualquier
   choque de este tipo, no solo en las compras.
 
+**Restricciones en la base.** El esquema sale de las entidades (`ddl-auto: create-drop`), por eso `database/init/`
+está vacío a propósito: un script puesto ahí lo descartaría Hibernate al arrancar. Las restricciones van en las
+anotaciones (`@Column(check = ...)`) y así la base rechaza un valor absurdo aunque una escritura se salte la
+validación de la API (el desbordamiento de las líneas repetidas llegó a guardar `cantidad = -2`):
+
+| Tabla | Columna | Restricción |
+|---|---|---|
+| `productos` | `stock` | `>= 0` (`ck_productos_stock`) |
+| | `stock_critico` | `>= 0`, admite nulo (`ck_productos_stock_critico`) |
+| | `precio` | `>= 0` (`ck_productos_precio`) |
+| | `descuento` | de 0 a 90, admite nulo (`ck_productos_descuento`) |
+| `detalles_boleta` | `cantidad` | `> 0` (`ck_detalles_boleta_cantidad`) |
+| | `precio_unitario` | `>= 0` (`ck_detalles_boleta_precio_unitario`) |
+| `boletas` | `costo_envio` | `>= 0` (`ck_boletas_costo_envio`) |
+
+La API valida primero y responde 400 con el mensaje de cada campo; la base es la segunda línea. Si una restricción
+llegara a fallar, el cliente recibe el 409 genérico de «choque» (después de los reintentos de la compra) y no un
+500. Las claves foráneas de `detalles_boleta` miden lo mismo que las claves que referencian (`varchar(14)` y
+`varchar(50)`; `@MapsId` las dejaba en `varchar(255)`). Se comprobó en MariaDB 11.8 real: el esquema trae las siete
+restricciones y cada valor fuera de rango falla con el error 4025 «CONSTRAINT … failed», mientras que los de
+borde (`stock = 0`, `descuento = 90`, los opcionales en nulo) se aceptan; `EsquemaTest` lo repite sobre H2.
+
 ### 12.4 Endpoints
 
 Todas las rutas cuelgan de `/api/v1/` y ya están implementadas y documentadas en Swagger (sección 11.4).
@@ -1093,7 +1117,7 @@ insuficiente, precio congelado, descuento de stock, envío), del servicio de tok
 vencimiento, firma alterada, renovación), del login y del registro (también con el correo en mayúsculas),
 de las reglas de cada mantenedor (`ProductoServiceTest`, `CategoriaServiceTest`, `UsuarioServiceTest`, con
 la propia cuenta y el paso del asistente), de cada error (`ResponseEntityHandlerTest`), del reintento de las compras simultáneas
-(`ConflictoDeConcurrenciaTest`, `BoletaReintentoTest`) y de acceso por rol: `SeguridadWebTest`
+(`ConflictoDeConcurrenciaTest`, `BoletaReintentoTest`), del esquema (`EsquemaTest`) y de acceso por rol: `SeguridadWebTest`
 recorre las rutas con el filtro de seguridad real y comprueba 200, 401 y 403 según el rol; `SwaggerTest`
 arranca la aplicación con H2 y comprueba que toda ruta esté documentada, con resumen, seguridad y errores, y
 que la configuración real de Jackson rechace un entero con decimales.

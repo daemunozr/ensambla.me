@@ -1,5 +1,6 @@
 package cl.duoc.ensamblame.model;
 
+import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
@@ -17,21 +18,25 @@ public class DetalleBoleta {
     @EmbeddedId
     private DetalleBoletaId id;
 
+    // Con @MapsId la columna sale del @JoinColumn y se ignora el length del id compuesto (quedaba varchar(255)):
+    // el columnDefinition la iguala a la clave que referencia (boletas.numero y productos.sku).
     @MapsId("boleta")
     @ManyToOne(optional = false)
-    @JoinColumn(name = "boleta_numero")
+    @JoinColumn(name = "boleta_numero", columnDefinition = "varchar(14)")
     private Boleta boleta;
 
     @MapsId("producto")
     @ManyToOne(optional = false)
-    @JoinColumn(name = "producto_sku")
+    @JoinColumn(name = "producto_sku", columnDefinition = "varchar(50)")
     private Producto producto;
 
-    @Column(nullable = false)
+    // Como en Producto: la base repite lo que ya valida la API (LineaBoletaRequest, @Min(1)).
+    @Column(nullable = false, check = @CheckConstraint(name = "ck_detalles_boleta_cantidad", constraint = "cantidad > 0"))
     private Integer cantidad;
 
     // Precio con la oferta aplicada, congelado: el precio del producto puede cambiar despues.
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 2,
+            check = @CheckConstraint(name = "ck_detalles_boleta_precio_unitario", constraint = "precio_unitario >= 0"))
     private BigDecimal precioUnitario;
 
     public DetalleBoleta() {

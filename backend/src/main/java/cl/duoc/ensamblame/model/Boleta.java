@@ -1,6 +1,7 @@
 package cl.duoc.ensamblame.model;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -50,7 +51,8 @@ public class Boleta {
     @Column(nullable = false, length = 10)
     private TipoEntrega entrega;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 2,
+            check = @CheckConstraint(name = "ck_boletas_costo_envio", constraint = "costo_envio >= 0"))
     private BigDecimal costoEnvio;
 
     @Column(nullable = false, length = 50)

@@ -1,5 +1,6 @@
 package cl.duoc.ensamblame.model;
 
+import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -23,16 +24,21 @@ public class Producto {
     @Column(length = 500)
     private String descripcion;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    // Las restricciones CHECK repiten lo que valida la API (ProductoRequest): ella responde 400 con un mensaje, y
+    // la base es la segunda linea de defensa si una escritura se salta la validacion.
+    @Column(nullable = false, precision = 12, scale = 2,
+            check = @CheckConstraint(name = "ck_productos_precio", constraint = "precio >= 0"))
     private BigDecimal precio;
 
     // Porcentaje de oferta de 0 a 90; null o 0 significa sin oferta.
+    @Column(check = @CheckConstraint(name = "ck_productos_descuento", constraint = "descuento between 0 and 90"))
     private Integer descuento;
 
-    @Column(nullable = false)
+    @Column(nullable = false, check = @CheckConstraint(name = "ck_productos_stock", constraint = "stock >= 0"))
     private Integer stock;
 
     // Umbral de la alerta de bajo inventario; null si no hay alerta.
+    @Column(check = @CheckConstraint(name = "ck_productos_stock_critico", constraint = "stock_critico >= 0"))
     private Integer stockCritico;
 
     private String imagen;
