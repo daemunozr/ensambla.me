@@ -4,6 +4,7 @@ import cl.duoc.ensamblame.dto.request.BoletaRequest;
 import cl.duoc.ensamblame.dto.request.LineaBoletaRequest;
 import cl.duoc.ensamblame.dto.response.BoletaResponse;
 import cl.duoc.ensamblame.dto.response.DetalleBoletaResponse;
+import cl.duoc.ensamblame.exception.ConflictoDeConcurrencia;
 import cl.duoc.ensamblame.exception.RecursoNoEncontradoException;
 import cl.duoc.ensamblame.exception.ReglaNegocioException;
 import cl.duoc.ensamblame.exception.SolicitudInvalidaException;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,7 +77,12 @@ public class BoletaService {
      * Registra la compra de la cuenta "runUsuario" (null si es de invitado) en una sola transaccion: valida el stock de todas las lineas antes de
      * escribir, congela el precio vigente de cada producto, calcula el envio y descuenta el stock.
      * Si algo falla no cambia nada.
+     *
+     * Si otra compra simultanea choca con esta (mismo producto o mismo numero de boleta), la transaccion
+     * se deshace y se repite entera: cada intento relee el stock y calcula el correlativo de nuevo. Los
+     * reintentos son de la compra y no de la transaccion, por eso @Retryable va fuera de @Transactional.
      */
+    @Retryable(predicate = ConflictoDeConcurrencia.class, maxRetries = 5, delay = 20, jitter = 40)
     @Transactional
     public BoletaResponse crear(BoletaRequest request, String runUsuario) {
         Usuario usuario = buscarUsuario(runUsuario);

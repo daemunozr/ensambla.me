@@ -6,12 +6,15 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -77,6 +80,9 @@ public class ResponseEntityHandler extends ResponseEntityExceptionHandler {
         return crear(HttpStatus.UNAUTHORIZED, ex.getMessage(), null);
     }
 
+    private static final String MENSAJE_CHOQUE =
+            "No se pudo guardar: los datos chocan con otro registro. Intenta de nuevo.";
+
     /**
      * La base rechazo la escritura por una restriccion (clave o correo repetidos). Ocurre cuando dos
      * peticiones simultaneas pasan las validaciones a la vez, como dos compras que piden el mismo
@@ -85,7 +91,21 @@ public class ResponseEntityHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> handleIntegridad(DataIntegrityViolationException ex) {
         log.warn("Escritura rechazada por la base: {}", ex.getMostSpecificCause().getMessage());
-        return crear(HttpStatus.CONFLICT, "No se pudo guardar: los datos chocan con otro registro. Intenta de nuevo.", null);
+        return crear(HttpStatus.CONFLICT, MENSAJE_CHOQUE, null);
+    }
+
+    /**
+     * Dos transacciones simultaneas chocaron (bloqueo, interbloqueo o, en MariaDB 11.8, "Record has
+     * changed since last read"): 409 y no 500, porque basta con repetir la peticion. Spring deja la
+     * ultima como JpaSystemException; cualquier otro JpaSystemException sigue siendo un error del servidor.
+     */
+    @ExceptionHandler({ConcurrencyFailureException.class, JpaSystemException.class})
+    public ResponseEntity<Object> handleChoqueConcurrente(Exception ex) {
+        if (!ConflictoDeConcurrencia.esConflicto(ex)) {
+            return handleOtros(ex);
+        }
+        log.warn("Choque entre transacciones simultaneas: {}", NestedExceptionUtils.getMostSpecificCause(ex).getMessage());
+        return crear(HttpStatus.CONFLICT, MENSAJE_CHOQUE, null);
     }
 
     /** Cualquier otro error: se registra en el log y el cliente solo recibe un mensaje general. */

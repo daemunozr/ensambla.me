@@ -6,12 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import cl.duoc.ensamblame.dto.response.ErrorResponse;
+import java.sql.SQLException;
+import org.hibernate.exception.SnapshotIsolationException;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 class ResponseEntityHandlerTest {
@@ -71,6 +75,39 @@ class ResponseEntityHandlerTest {
         assertEquals(HttpStatus.CONFLICT, respuesta.getStatusCode());
         assertEquals(409, cuerpoDe(respuesta).estado());
         assertFalse(cuerpoDe(respuesta).mensaje().contains("Duplicate"));
+    }
+
+    @Test
+    void elChoqueDeInstantaneaDeMariaDbResponde409EnVezDe500SinFiltrarElDetalle() {
+        // Hibernate lo lanza como SnapshotIsolationException y Spring lo deja en JpaSystemException.
+        JpaSystemException error = new JpaSystemException(new SnapshotIsolationException(
+                "could not execute statement",
+                new SQLException("Record has changed since last read in table 'boletas'; try restarting transaction"),
+                "insert into boletas"));
+
+        ResponseEntity<Object> respuesta = handler.handleChoqueConcurrente(error);
+
+        assertEquals(HttpStatus.CONFLICT, respuesta.getStatusCode());
+        assertEquals(409, cuerpoDe(respuesta).estado());
+        assertEquals("No se pudo guardar: los datos chocan con otro registro. Intenta de nuevo.",
+                cuerpoDe(respuesta).mensaje());
+        assertFalse(cuerpoDe(respuesta).mensaje().contains("Record has changed"));
+    }
+
+    @Test
+    void unBloqueoOUnInterbloqueoResponde409() {
+        ResponseEntity<Object> respuesta = handler.handleChoqueConcurrente(new CannotAcquireLockException("deadlock"));
+
+        assertEquals(HttpStatus.CONFLICT, respuesta.getStatusCode());
+    }
+
+    @Test
+    void unJpaSystemExceptionQueNoEsUnChoqueSigueSiendo500() {
+        ResponseEntity<Object> respuesta = handler.handleChoqueConcurrente(
+                new JpaSystemException(new RuntimeException("la base se cayo")));
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, respuesta.getStatusCode());
+        assertFalse(cuerpoDe(respuesta).mensaje().contains("cayo"));
     }
 
     @Test

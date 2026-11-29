@@ -65,13 +65,13 @@ public class BoletaController {
 
     // Sin token (actual == null) la compra es de invitado; con token queda a nombre de la cuenta.
     @Operation(summary = "Registra una compra",
-            description = "Publica. Con token, la boleta queda a nombre de la cuenta; sin token, es de invitado. Los precios y el envio los calcula el servidor: congela el precio vigente de cada producto, descuenta el stock y numera la boleta ORD-AAAA-NNNN. Todo ocurre en una sola transaccion. Las lineas con el mismo SKU se suman; si la suma supera 2147483647, responde 400.",
+            description = "Publica. Con token, la boleta queda a nombre de la cuenta; sin token, es de invitado. Los precios y el envio los calcula el servidor: congela el precio vigente de cada producto, descuenta el stock y numera la boleta ORD-AAAA-NNNN. Todo ocurre en una sola transaccion. Las lineas con el mismo SKU se suman; si la suma supera 2147483647, responde 400. Si otra compra simultanea choca con esta, la repite sola hasta 5 veces.",
             extensions = @Extension(properties = @ExtensionProperty(name = OpenApiConfig.TOKEN_OPCIONAL, value = "true")))
     @ApiResponse(responseCode = "201", description = "Boleta creada")
     @ApiResponse(responseCode = "400", description = "Datos invalidos")
     @ApiResponse(responseCode = "401", description = "Se envio un token invalido o vencido")
     @ApiResponse(responseCode = "404", description = "No existe un producto o la comuna")
-    @ApiResponse(responseCode = "409", description = "Sin stock suficiente")
+    @ApiResponse(responseCode = "409", description = "Sin stock suficiente, o el choque con otra compra simultanea persistio tras los reintentos (repetir la peticion)")
     @SecurityRequirement(name = "bearerAuth")
     @PostMapping
     public ResponseEntity<BoletaResponse> crear(@Valid @RequestBody BoletaRequest request,

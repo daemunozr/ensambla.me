@@ -670,7 +670,7 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | **Total**                                |   **90** | **857** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 165 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 176 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -814,7 +814,7 @@ cliente ──JSON──▶ controller ──▶ service ──▶ repository �
 | | `GET /api/v1/usuarios/me`, `PUT /api/v1/usuarios/me` | 200 con la cuenta del token; el `PUT` edita sus datos y, con `contrasenaActual` y `contrasenaNueva`, la contraseña (400 si la actual no coincide, 404 si la comuna no existe, 409 si el correo es de otra cuenta; nunca cambia el RUN ni el rol) | Cualquier rol con sesión |
 | Boletas | `GET /api/v1/boletas` (opcional `?usuario=123456785`) | 200 | Admin y Logística (todas); Cliente (solo las suyas, ignora `?usuario=`) |
 | | `GET /api/v1/boletas/{numero}` | 200 (404 si no existe o no es del cliente) | Admin y Logística; Cliente solo la suya |
-| | `POST /api/v1/boletas` | 201 (404 si falta un producto o la comuna, 409 sin stock) | Pública; con token, a nombre de la cuenta |
+| | `POST /api/v1/boletas` | 201 (404 si falta un producto o la comuna, 409 sin stock o si un choque con otra compra simultánea persiste) | Pública; con token, a nombre de la cuenta |
 
 **Swagger.** La documentación interactiva está en http://localhost:8080/swagger-ui.html y la especificación
 OpenAPI en `/v3/api-docs`; ambas son públicas y se apagan con `SWAGGER_ENABLED=false`. Para probar una ruta
@@ -870,7 +870,7 @@ Los errores tienen el formato `ErrorResponse`:
 | 401 | Falta la sesión, el token es inválido o está vencido, o las credenciales del login son incorrectas |
 | 403 | La sesión es válida pero el rol no tiene permiso para esa ruta |
 | 404 | El registro, la categoría de un producto o la ruta no existen |
-| 409 | Código, SKU, RUN o correo repetido; categoría con productos o del asistente; producto o usuario con boletas; eliminar la propia cuenta o cambiarle el rol; sin stock; dos escrituras simultáneas que chocan en la base |
+| 409 | Código, SKU, RUN o correo repetido; categoría con productos o del asistente; producto o usuario con boletas; eliminar la propia cuenta o cambiarle el rol; sin stock; dos escrituras simultáneas que chocan en la base (la compra se repite sola hasta 5 veces antes de responderlo) |
 | 500 | Error inesperado (el detalle solo queda en el log) |
 
 Una lectura pública no necesita token. Una escritura sí: primero se inicia sesión con una cuenta de
@@ -913,10 +913,12 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 165 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 176 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
   no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta.
+  H2 no reproduce los choques entre transacciones de MariaDB 11.8, así que `BoletaReintentoTest` los
+  simula con un espía y la corrección se comprobó además a mano contra MariaDB real (sección 12.3).
 
 ## 12. Evaluación 3: estado y entregables
 
@@ -1015,8 +1017,15 @@ erDiagram
 - La fecha de la boleta es la del reloj de la API en `America/Santiago` (`API_TZ`, sección 11.2).
 - Las tablas las crea JPA en cada arranque (`ddl-auto: create-drop`, sección 9) y `CargaInicial` carga las comunas, el catálogo, 3 usuarios y 3 boletas de ejemplo.
 - El correlativo se calcula leyendo la última boleta del año: dos compras simultáneas de productos
-  distintos podrían pedir el mismo número. La base rechaza la segunda, que responde 409 («intenta de
-  nuevo») sin cambiar nada. Es una limitación conocida.
+  distintos pueden pedir el mismo número, y dos del mismo producto se pisan al descontar el stock.
+  MariaDB 11.8 aísla por instantánea (`innodb_snapshot_isolation`): la transacción que llega segunda falla con
+  «Record has changed since last read» en vez de esperar. La API deshace esa compra y la repite entera, en una
+  transacción nueva (`@Retryable` en `BoletaService.crear`: hasta 5 reintentos con una espera de 20 ms más un
+  margen al azar de hasta 40 ms), de modo que el cliente no lo nota. Solo si el choque sigue tras los reintentos
+  responde 409 («intenta de nuevo») sin cambiar nada; un «sin stock» no se reintenta. Con MariaDB 11.8 real, 9, 20
+  y 40 compras simultáneas terminaron todas en 201 con números de boleta únicos y el stock descontado una vez por
+  unidad; antes de esto, 8 de 9 respondían 500. El manejador de errores responde 409, y no 500, a cualquier
+  choque de este tipo, no solo en las compras.
 
 ### 12.4 Endpoints
 
@@ -1039,7 +1048,7 @@ Roles: Admin (`ADMIN`), Logística (`LOGISTICA`, el «Vendedor» del enunciado) 
 | `PUT /usuarios/me` | Edita la cuenta en sesión (y su contraseña) | `PerfilRequest` | 200, 400, 401, 409 | Privada | Todos |
 | `GET /boletas` | Lista las boletas | — | 200, 401, 403 | Privada | Admin y Logística (todas), Cliente (las suyas) |
 | `GET /boletas/{numero}` | Detalle con neto, IVA y total | — | 200, 401, 404 | Privada | Admin y Logística; Cliente solo la suya |
-| `POST /boletas` | Registra la compra (12.3) | Comprador, entrega, medio de pago y líneas `{sku, cantidad}` (sin RUN: sale del token) | 201, 400, 409 (sin stock) | Pública, con token opcional (con él, queda a nombre de la cuenta) | — |
+| `POST /boletas` | Registra la compra (12.3) | Comprador, entrega, medio de pago y líneas `{sku, cantidad}` (sin RUN: sale del token) | 201, 400, 409 (sin stock o choque simultáneo) | Pública, con token opcional (con él, queda a nombre de la cuenta) | — |
 
 ### 12.5 Seguridad (JWT y roles)
 
@@ -1082,7 +1091,8 @@ Mismo estilo de la sección 11 (JUnit 5, Mockito y MockMvc). Hay pruebas de la c
 insuficiente, precio congelado, descuento de stock, envío), del servicio de tokens (generación,
 vencimiento, firma alterada, renovación), del login y del registro (también con el correo en mayúsculas),
 de las reglas de cada mantenedor (`ProductoServiceTest`, `CategoriaServiceTest`, `UsuarioServiceTest`, con
-la propia cuenta y el paso del asistente), de cada error (`ResponseEntityHandlerTest`) y de acceso por rol: `SeguridadWebTest`
+la propia cuenta y el paso del asistente), de cada error (`ResponseEntityHandlerTest`), del reintento de las compras simultáneas
+(`ConflictoDeConcurrenciaTest`, `BoletaReintentoTest`) y de acceso por rol: `SeguridadWebTest`
 recorre las rutas con el filtro de seguridad real y comprueba 200, 401 y 403 según el rol; `SwaggerTest`
 arranca la aplicación con H2 y comprueba que toda ruta esté documentada, con resumen, seguridad y errores, y
 que la configuración real de Jackson rechace un entero con decimales.
@@ -1135,14 +1145,14 @@ Se corrigieron estos hallazgos, cada uno con sus pruebas:
 | «No eliminar la propia cuenta» y «no eliminar un paso del asistente» solo los aplicaba la interfaz; por la API (Swagger) se podía. Nadie impedía que un administrador se quitara el rol | Media | 409 en `UsuarioService` y `CategoriaService`; select de tipo deshabilitado en la propia cuenta (`FormularioUsuario.jsx`) |
 | La interfaz validaba el correo en minúsculas pero lo enviaba como se escribió: `Camila@GMAIL.com` pasaba el formulario y la API lo rechazaba | Media | `adaptadores.js` envía el correo en minúsculas; la API acepta mayúsculas en el dominio y guarda y busca en minúsculas |
 | `region`, `comuna`, `imagen` y `video` no tenían largo máximo: un valor largo daba 500 en vez de 400 | Baja | `@Size` en `RegistroRequest`, `UsuarioRequest` y `ProductoRequest` |
-| Un choque de integridad en la base (correlativo o correo repetidos por dos peticiones simultáneas) respondía 500 | Baja | `ResponseEntityHandler` responde 409 |
+| Un choque de integridad en la base (correlativo o correo repetidos por dos peticiones simultáneas) respondía 500 | Baja | `ResponseEntityHandler` responde 409 (en MariaDB 11.8 hizo falta además el reintento de la compra, sección 12.3) |
 | Una sesión cuyo token ya no se podía renovar (por ejemplo, de un usuario eliminado) dejaba la tienda en «No pudimos cargar la tienda» | Baja | `services/api.js` cierra la sesión y repite la lectura (solo un `GET`) sin token |
 | `CategoriaService` no tenía pruebas | Baja | `CategoriaServiceTest` (9 pruebas) |
 | Código y comentarios de la tienda simulada: `ordenesDe` solo se usaba en pruebas y `context/datos.js` hablaba de datos simulados | Baja | `ordenesDe` eliminado; comentarios al día |
 
 Siguen como limitaciones conocidas (sección 11.5 y 12.3): tokens no revocables, sin límite de intentos de
 login, cambio de rol efectivo al renovar el token, `ddl-auto: update` sin migraciones y el correlativo
-calculado al leer la última boleta.
+calculado al leer la última boleta (sus choques se reintentan, sección 12.3).
 
 ### 12.10 Auditoría (19-11-2026)
 
