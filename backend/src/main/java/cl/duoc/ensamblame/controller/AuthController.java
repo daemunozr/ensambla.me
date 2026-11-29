@@ -43,6 +43,7 @@ public class AuthController {
             description = "Crea una cuenta con rol CLIENTE. El rol no se puede elegir: los demas roles los crea un administrador en /usuarios.")
     @ApiResponse(responseCode = "201", description = "Cuenta creada")
     @ApiResponse(responseCode = "400", description = "Datos invalidos (RUN, dominio del correo, contrasena de 4 a 10 caracteres...)")
+    @ApiResponse(responseCode = "404", description = "No existe la comuna (las validas salen de GET /comunas)")
     @ApiResponse(responseCode = "409", description = "El RUN o el correo ya estan registrados")
     @PostMapping("/registro")
     public ResponseEntity<UsuarioResponse> registro(@Valid @RequestBody RegistroRequest request) {

@@ -167,8 +167,8 @@ describe("reglas", () => {
 	describe("seleccion y patron", () => {
 		it("seleccion falla sin opcion elegida", () => {
 			expect(reglas.seleccion()("")).toBe("Selecciona una opcion.");
-			expect(reglas.seleccion("Elige una region.")("")).toBe("Elige una region.");
-			expect(reglas.seleccion()("RM")).toBe("");
+			expect(reglas.seleccion("Elige una comuna.")("")).toBe("Elige una comuna.");
+			expect(reglas.seleccion()("nunoa")).toBe("");
 		});
 
 		it("patron exige que el valor calce con la expresion", () => {

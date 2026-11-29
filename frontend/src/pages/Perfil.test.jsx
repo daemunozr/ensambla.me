@@ -84,14 +84,31 @@ describe("Perfil", () => {
 		expect(cuentaEnApi().correo).toBe("camila@gmail.com");
 	});
 
-	it("cambiar la region recarga las comunas y exige escoger una", async () => {
+	it("no hay select de region: solo se escoge la comuna", async () => {
 		await montar();
 
-		await userEvent.selectOptions(screen.getByLabelText(/^Region/), "BI");
+		expect(screen.queryByLabelText(/^Region/)).not.toBeInTheDocument();
+		expect(screen.getByLabelText(/^Comuna/)).toHaveValue("nunoa");
+	});
 
-		expect(screen.getByLabelText(/^Comuna/)).toHaveValue("");
+	it("dejar la comuna sin escoger no deja guardar", async () => {
+		await montar();
+
+		await userEvent.selectOptions(screen.getByLabelText(/^Comuna/), "");
 		await userEvent.click(screen.getByRole("button", { name: "Guardar mis datos" }));
+
 		expect(screen.getByText("Selecciona tu comuna.")).toBeInTheDocument();
+		expect(llamadas.some((l) => l.metodo === "PUT")).toBe(false);
+	});
+
+	it("cambiar la comuna la envia al guardar", async () => {
+		await montar();
+
+		await userEvent.selectOptions(screen.getByLabelText(/^Comuna/), "providencia");
+		await userEvent.click(screen.getByRole("button", { name: "Guardar mis datos" }));
+		await screen.findByText("Tus datos se guardaron correctamente.");
+
+		expect(llamadas.find((l) => l.metodo === "PUT").cuerpo).toMatchObject({ comuna: "providencia" });
 	});
 
 	describe("cambio de contrasena", () => {
@@ -163,7 +180,7 @@ describe("Perfil", () => {
 		});
 	});
 
-	it("pide la cuenta a GET /usuarios/me y guarda con PUT /usuarios/me, enviando la region deducida de la comuna", async () => {
+	it("pide la cuenta a GET /usuarios/me y guarda con PUT /usuarios/me, enviando la comuna y ninguna region", async () => {
 		await montar();
 		const nombre = screen.getByLabelText(/^Nombre/);
 
@@ -174,7 +191,8 @@ describe("Perfil", () => {
 
 		expect(llamadas.map((l) => `${l.metodo} ${l.ruta}`)).toEqual(expect.arrayContaining(["GET /usuarios/me", "PUT /usuarios/me"]));
 		const cuerpo = llamadas.find((l) => l.metodo === "PUT").cuerpo;
-		expect(cuerpo).toMatchObject({ nombre: "Cami", region: "RM", comuna: "RM-04", contrasenaActual: null, contrasenaNueva: null });
+		expect(cuerpo).toMatchObject({ nombre: "Cami", comuna: "nunoa", contrasenaActual: null, contrasenaNueva: null });
+		expect(cuerpo).not.toHaveProperty("region");
 		expect(cuerpo).not.toHaveProperty("tipoUsuario");
 	});
 

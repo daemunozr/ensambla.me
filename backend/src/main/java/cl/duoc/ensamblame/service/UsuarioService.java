@@ -20,12 +20,14 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final BoletaRepository boletaRepository;
+    private final ComunaService comunaService;
 
     public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
-            BoletaRepository boletaRepository) {
+            BoletaRepository boletaRepository, ComunaService comunaService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.boletaRepository = boletaRepository;
+        this.comunaService = comunaService;
     }
 
     public List<UsuarioResponse> listar() {
@@ -96,8 +98,7 @@ public class UsuarioService {
         usuario.setApellidos(request.apellidos());
         usuario.setCorreo(correo);
         usuario.setFechaNacimiento(request.fechaNacimiento());
-        usuario.setRegion(request.region());
-        usuario.setComuna(request.comuna());
+        usuario.setComuna(comunaService.buscar(request.comuna()));
         usuario.setDireccion(request.direccion());
         return aResponse(usuarioRepository.save(usuario));
     }
@@ -147,8 +148,7 @@ public class UsuarioService {
             usuario.setContrasena(passwordEncoder.encode(request.contrasena()));
         }
         usuario.setFechaNacimiento(request.fechaNacimiento());
-        usuario.setRegion(request.region());
-        usuario.setComuna(request.comuna());
+        usuario.setComuna(comunaService.buscar(request.comuna()));
         usuario.setDireccion(request.direccion());
         usuario.setTipoUsuario(request.tipoUsuario());
     }
@@ -156,6 +156,6 @@ public class UsuarioService {
     // La contrasena no se incluye en la respuesta.
     private UsuarioResponse aResponse(Usuario u) {
         return new UsuarioResponse(u.getRun(), u.getNombre(), u.getApellidos(), u.getCorreo(),
-                u.getFechaNacimiento(), u.getRegion(), u.getComuna(), u.getDireccion(), u.getTipoUsuario());
+                u.getFechaNacimiento(), u.getComuna().getCodigo(), u.getDireccion(), u.getTipoUsuario());
     }
 }

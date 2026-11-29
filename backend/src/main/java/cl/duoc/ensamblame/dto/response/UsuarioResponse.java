@@ -10,7 +10,6 @@ public record UsuarioResponse(
         String apellidos,
         String correo,
         LocalDate fechaNacimiento,
-        String region,
         String comuna,
         String direccion,
         TipoUsuario tipoUsuario) {

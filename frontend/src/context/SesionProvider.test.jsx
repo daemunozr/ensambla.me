@@ -182,7 +182,7 @@ describe("SesionProvider", () => {
 			nombre: "Camila",
 			apellidos: "Soto Vera",
 			correo: "camila@gmail.com",
-			comuna: "RM-04",
+			comuna: "nunoa",
 			direccion: "Irarrazaval 2550, Nunoa",
 		};
 
@@ -201,7 +201,7 @@ describe("SesionProvider", () => {
 			expect(llamadas.at(-1)).toMatchObject({ metodo: "PUT", ruta: "/usuarios/me" });
 		});
 
-		it("el cuerpo lleva la region deducida de la comuna y no lleva RUN ni rol", async () => {
+		it("el cuerpo lleva la comuna, y no lleva region, RUN ni rol", async () => {
 			const { result } = renderHook(() => useSesion(), { wrapper: envolver });
 			await iniciarCamila(result);
 
@@ -210,7 +210,8 @@ describe("SesionProvider", () => {
 			});
 
 			const cuerpo = llamadas.at(-1).cuerpo;
-			expect(cuerpo).toMatchObject({ nombre: "Cami", comuna: "RM-04", region: "RM", contrasenaActual: null, contrasenaNueva: null });
+			expect(cuerpo).toMatchObject({ nombre: "Cami", comuna: "nunoa", contrasenaActual: null, contrasenaNueva: null });
+			expect(cuerpo).not.toHaveProperty("region");
 			expect(cuerpo).not.toHaveProperty("run");
 			expect(cuerpo).not.toHaveProperty("tipoUsuario");
 		});

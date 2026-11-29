@@ -9,10 +9,11 @@
  * false no cambia nada. La interfaz las usa a traves de context/DatosProvider,
  * que vuelve a renderizar tras cada cambio.
  *
- * Regiones, comunas, roles, compatibilidad y blogs no los sirve la API: siguen
- * viniendo de data/semillas.js. Los usuarios solo se cargan para un
- * administrador; las boletas, para quien tiene sesion (un cliente recibe solo
- * las suyas).
+ * Roles, compatibilidad y blogs no los sirve la API: siguen viniendo de
+ * data/semillas.js. Las comunas si (GET /comunas, publica): es lo unico
+ * geografico que se guarda, porque del despacho se encarga una empresa de
+ * logistica. Los usuarios solo se cargan para un administrador; las boletas,
+ * para quien tiene sesion (un cliente recibe solo las suyas).
  */
 import { leerSesion } from "../context/sesion.js";
 import { subtotalItems } from "../logic/ordenes.js";
@@ -29,11 +30,11 @@ import {
 import * as api from "../services/recursos.js";
 import * as semillas from "./semillas.js";
 
-export const { compatibilidad, regiones, comunas, roles, blogs } = semillas;
+export const { compatibilidad, roles, blogs } = semillas;
 
 const CLAVE_ULTIMA_BOLETA = "ultimaBoleta";
 
-const VACIO = { productos: [], categorias: [], usuarios: [], ordenes: [], itemsOrden: [] };
+const VACIO = { comunas: [], productos: [], categorias: [], usuarios: [], ordenes: [], itemsOrden: [] };
 let copia = VACIO;
 
 /** Reemplaza parte de la copia. Solo lo usan este modulo, el proveedor y las pruebas. */
@@ -85,12 +86,16 @@ function borrarUltimaBoleta() {
 }
 
 /* ================================================================== Carga */
-/** Productos y categorias: son publicos. */
+/** Productos, categorias y comunas: son publicos. */
 export async function cargarCatalogo() {
-	const [prods, cats] = await Promise.all([api.listarProductos(), api.listarCategorias()]);
-	const fallo = [prods, cats].find((r) => !r.ok);
+	const [prods, cats, coms] = await Promise.all([
+		api.listarProductos(),
+		api.listarCategorias(),
+		api.listarComunas(),
+	]);
+	const fallo = [prods, cats, coms].find((r) => !r.ok);
 	if (fallo) return rechazo(fallo.mensaje);
-	reemplazarCopia({ productos: prods.datos.map(productoDeApi), categorias: cats.datos });
+	reemplazarCopia({ productos: prods.datos.map(productoDeApi), categorias: cats.datos, comunas: coms.datos });
 	return { ok: true };
 }
 
@@ -136,11 +141,9 @@ export const nombreCliente = (run) => {
 };
 export const nombreCategoria = (codigo) => categoria(codigo)?.nombre ?? codigo;
 export const nombreRol = (codigo) => roles.find((r) => r.codigo === codigo)?.nombre ?? codigo;
-export const comuna = (codigo) => comunas.find((c) => c.codigo === codigo);
-export const comunasDe = (region) => comunas.filter((c) => c.region === region);
+export const comunas = () => copia.comunas;
+export const comuna = (codigo) => copia.comunas.find((c) => c.codigo === codigo);
 export const nombreComuna = (codigo) => comuna(codigo)?.nombre ?? "";
-export const nombreRegionDeComuna = (codigo) =>
-	regiones.find((r) => r.codigo === comuna(codigo)?.region)?.nombre ?? "";
 export const blog = (slug) => blogs.find((b) => b.slug === slug);
 
 /* Asistente de armado (RF-07): solo las categorias con posicion en el recorrido. */

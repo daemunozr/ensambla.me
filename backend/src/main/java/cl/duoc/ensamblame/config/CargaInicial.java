@@ -2,43 +2,72 @@ package cl.duoc.ensamblame.config;
 
 import cl.duoc.ensamblame.model.Boleta;
 import cl.duoc.ensamblame.model.Categoria;
+import cl.duoc.ensamblame.model.Comuna;
 import cl.duoc.ensamblame.model.Producto;
 import cl.duoc.ensamblame.model.TipoEntrega;
 import cl.duoc.ensamblame.model.TipoUsuario;
 import cl.duoc.ensamblame.model.Usuario;
 import cl.duoc.ensamblame.repository.BoletaRepository;
 import cl.duoc.ensamblame.repository.CategoriaRepository;
+import cl.duoc.ensamblame.repository.ComunaRepository;
 import cl.duoc.ensamblame.repository.ProductoRepository;
 import cl.duoc.ensamblame.repository.UsuarioRepository;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
- * Carga datos de ejemplo al arrancar, solo si las tablas estan vacias. Son un subconjunto de
- * los datos de prueba del frontend (src/data/semillas.js).
+ * Carga datos de ejemplo al arrancar, solo si las tablas estan vacias. Con ddl-auto create-drop
+ * (entorno de pruebas) el esquema se recrea en cada arranque, asi que esto vuelve a sembrar todo.
+ * Las comunas salen de src/main/resources/comunas.csv; lo demas es un subconjunto de los datos de
+ * prueba del frontend (src/data/semillas.js).
  */
 @Configuration
 public class CargaInicial {
 
     @Bean
-    public CommandLineRunner cargarDatos(CategoriaRepository categorias, ProductoRepository productos,
-            UsuarioRepository usuarios, BoletaRepository boletas, PasswordEncoder passwordEncoder) {
+    public CommandLineRunner cargarDatos(ComunaRepository comunas, CategoriaRepository categorias,
+            ProductoRepository productos, UsuarioRepository usuarios, BoletaRepository boletas,
+            PasswordEncoder passwordEncoder) {
         return args -> {
+            if (comunas.count() == 0) {
+                cargarComunas(comunas);
+            }
             if (categorias.count() == 0) {
                 cargarCatalogo(categorias, productos);
             }
             if (usuarios.count() == 0) {
-                cargarUsuarios(usuarios, passwordEncoder);
+                cargarUsuarios(usuarios, comunas, passwordEncoder);
             }
             if (boletas.count() == 0) {
-                cargarBoletas(boletas, productos, usuarios);
+                cargarBoletas(boletas, productos, usuarios, comunas);
             }
         };
+    }
+
+    // comunas.csv: una cabecera (codigo;nombre) y una comuna por linea.
+    private void cargarComunas(ComunaRepository comunas) {
+        try (BufferedReader lector = new BufferedReader(
+                new InputStreamReader(new ClassPathResource("comunas.csv").getInputStream(), StandardCharsets.UTF_8))) {
+            comunas.saveAll(lector.lines()
+                    .skip(1)
+                    .filter(linea -> !linea.isBlank())
+                    .map(linea -> linea.split(";", 2))
+                    .map(partes -> new Comuna(partes[0], partes[1]))
+                    .toList());
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo leer comunas.csv", e);
+        }
     }
 
     private void cargarCatalogo(CategoriaRepository categorias, ProductoRepository productos) {
@@ -68,22 +97,24 @@ public class CargaInicial {
 
     // Boletas de ejemplo. Se guardan tal cual: el stock sembrado ya es el actual y no se descuenta.
     private void cargarBoletas(BoletaRepository boletas, ProductoRepository productos,
-            UsuarioRepository usuarios) {
+            UsuarioRepository usuarios, ComunaRepository comunas) {
         Usuario camila = usuarios.findById("123456785").orElseThrow();
+        Comuna nunoa = comunas.findById("nunoa").orElseThrow();
+        Comuna santiago = comunas.findById("santiago").orElseThrow();
 
         Boleta primera = boleta("ORD-2026-0001", camila, LocalDate.of(2026, 10, 5), "Camila Soto Vera",
-                "camila@gmail.com", "Irarrazaval 2550, Nunoa", "RM-04", TipoEntrega.DOMICILIO,
+                "camila@gmail.com", "Irarrazaval 2550, Nunoa", nunoa, TipoEntrega.DOMICILIO,
                 "Tarjeta terminada en 4242", "4990");
         agregar(primera, productos, "CPU-R5-7600", 1, "212492");
         agregar(primera, productos, "RAM-DDR5-32-6000", 1, "129990");
 
         Boleta segunda = boleta("ORD-2026-0002", null, LocalDate.of(2026, 10, 12), "Pedro Rojas",
-                "pedro@gmail.com", "Av. Matta 410, Santiago", "RM-01", TipoEntrega.RETIRO,
+                "pedro@gmail.com", "Av. Matta 410, Santiago", santiago, TipoEntrega.RETIRO,
                 "Tarjeta terminada en 4242", "0");
         agregar(segunda, productos, "PER-KB-MECH", 1, "27992");
 
         Boleta tercera = boleta("ORD-2026-0003", camila, LocalDate.of(2026, 10, 20), "Camila Soto Vera",
-                "camila@gmail.com", "Irarrazaval 2550, Nunoa", "RM-04", TipoEntrega.DOMICILIO,
+                "camila@gmail.com", "Irarrazaval 2550, Nunoa", nunoa, TipoEntrega.DOMICILIO,
                 "Tarjeta terminada en 4242", "4990");
         agregar(tercera, productos, "SSD-NVME-1TB", 1, "67493");
         agregar(tercera, productos, "COOL-AIR-TOWER", 1, "34990");
@@ -92,7 +123,7 @@ public class CargaInicial {
     }
 
     private Boleta boleta(String numero, Usuario usuario, LocalDate fecha, String nombre, String correo,
-            String direccion, String comuna, TipoEntrega entrega, String medioPago, String costoEnvio) {
+            String direccion, Comuna comuna, TipoEntrega entrega, String medioPago, String costoEnvio) {
         Boleta boleta = new Boleta();
         boleta.setNumero(numero);
         boleta.setUsuario(usuario);
@@ -126,21 +157,21 @@ public class CargaInicial {
         return producto;
     }
 
-    private void cargarUsuarios(UsuarioRepository usuarios, PasswordEncoder passwordEncoder) {
+    private void cargarUsuarios(UsuarioRepository usuarios, ComunaRepository comunas, PasswordEncoder passwordEncoder) {
         usuarios.saveAll(List.of(
                 usuario("190110222", "Daniel", "Munoz Rojas", "admin@duoc.cl", "admin1234",
-                        LocalDate.of(1998, 4, 12), "RM", "RM-02", "Av. Providencia 1760, Providencia",
-                        TipoUsuario.ADMIN, passwordEncoder),
+                        LocalDate.of(1998, 4, 12), comunas.findById("providencia").orElseThrow(),
+                        "Av. Providencia 1760, Providencia", TipoUsuario.ADMIN, passwordEncoder),
                 usuario("152345674", "Jorge", "Perez Lillo", "bodega@duoc.cl", "bodega123",
-                        LocalDate.of(1990, 9, 30), "VS", "VS-03", "Calle Valparaiso 1210, Quilpue",
-                        TipoUsuario.LOGISTICA, passwordEncoder),
+                        LocalDate.of(1990, 9, 30), comunas.findById("quilpue").orElseThrow(),
+                        "Calle Valparaiso 1210, Quilpue", TipoUsuario.LOGISTICA, passwordEncoder),
                 usuario("123456785", "Camila", "Soto Vera", "camila@gmail.com", "cliente123",
-                        LocalDate.of(2001, 1, 24), "RM", "RM-04", "Irarrazaval 2550, Nunoa",
-                        TipoUsuario.CLIENTE, passwordEncoder)));
+                        LocalDate.of(2001, 1, 24), comunas.findById("nunoa").orElseThrow(),
+                        "Irarrazaval 2550, Nunoa", TipoUsuario.CLIENTE, passwordEncoder)));
     }
 
     private Usuario usuario(String run, String nombre, String apellidos, String correo, String contrasena,
-            LocalDate nacimiento, String region, String comuna, String direccion, TipoUsuario tipo,
+            LocalDate nacimiento, Comuna comuna, String direccion, TipoUsuario tipo,
             PasswordEncoder passwordEncoder) {
         Usuario usuario = new Usuario();
         usuario.setRun(run);
@@ -149,7 +180,6 @@ public class CargaInicial {
         usuario.setCorreo(correo);
         usuario.setContrasena(passwordEncoder.encode(contrasena));
         usuario.setFechaNacimiento(nacimiento);
-        usuario.setRegion(region);
         usuario.setComuna(comuna);
         usuario.setDireccion(direccion);
         usuario.setTipoUsuario(tipo);

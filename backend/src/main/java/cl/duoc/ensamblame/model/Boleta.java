@@ -42,8 +42,9 @@ public class Boleta {
     @Column(nullable = false, length = 300)
     private String direccion;
 
-    @Column(nullable = false, length = 10)
-    private String comuna;
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "comuna_codigo")
+    private Comuna comuna;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -119,11 +120,11 @@ public class Boleta {
         this.direccion = direccion;
     }
 
-    public String getComuna() {
+    public Comuna getComuna() {
         return comuna;
     }
 
-    public void setComuna(String comuna) {
+    public void setComuna(Comuna comuna) {
         this.comuna = comuna;
     }
 

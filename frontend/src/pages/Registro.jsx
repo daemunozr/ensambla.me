@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ZonaAviso } from "../components/Alerta.jsx";
 import Campo from "../components/Campo.jsx";
 import CampoCorreo from "../components/CampoCorreo.jsx";
-import SelectRegionComuna from "../components/SelectRegionComuna.jsx";
+import SelectComuna from "../components/SelectComuna.jsx";
 import { useDatos } from "../context/datos.js";
 import { useFormulario } from "../hooks/useFormulario.js";
 import { useTitulo } from "../hooks/useTitulo.js";
@@ -16,7 +16,6 @@ const INICIAL = {
 	correo: "",
 	contrasena: "",
 	fechaNacimiento: "",
-	region: "",
 	comuna: "",
 	direccion: "",
 };
@@ -27,7 +26,6 @@ const DEFINICION = {
 	apellidos: [reglas.requerido(), reglas.maximo(100)],
 	correo: [reglas.requerido(), reglas.maximo(100), reglas.correo()],
 	contrasena: [reglas.requerido(), reglas.contrasena()],
-	region: [reglas.seleccion("Selecciona tu region.")],
 	comuna: [reglas.seleccion("Selecciona tu comuna.")],
 	direccion: [reglas.requerido(), reglas.maximo(300)],
 };
@@ -152,7 +150,7 @@ export default function Registro() {
 							sugerencia="Campo opcional."
 							{...registrar("fechaNacimiento")}
 						/>
-						<SelectRegionComuna formulario={formulario} prefijo="registro" />
+						<SelectComuna formulario={formulario} prefijo="registro" className="col-12 col-md-8" />
 						<Campo
 							className="col-12"
 							id="registro-direccion"

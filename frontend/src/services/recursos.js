@@ -17,6 +17,9 @@ export const crearProducto = (datos) => crear("/productos", datos);
 export const editarProducto = (sku, datos) => reemplazar(`/productos/${ruta(sku)}`, datos);
 export const quitarProducto = (sku) => eliminar(`/productos/${ruta(sku)}`);
 
+// Publica: el registro la necesita antes de iniciar sesion.
+export const listarComunas = () => obtener("/comunas");
+
 export const listarCategorias = () => obtener("/categorias");
 export const crearCategoria = (datos) => crear("/categorias", datos);
 export const editarCategoria = (codigo, datos) => reemplazar(`/categorias/${ruta(codigo)}`, datos);

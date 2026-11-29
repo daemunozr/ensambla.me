@@ -5,6 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 
@@ -33,11 +35,10 @@ public class Usuario {
 
     private LocalDate fechaNacimiento;
 
-    @Column(nullable = false, length = 10)
-    private String region;
-
-    @Column(nullable = false, length = 10)
-    private String comuna;
+    // Solo se guarda la comuna: del despacho se encarga una empresa de logistica que ya conoce la geografia.
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "comuna_codigo")
+    private Comuna comuna;
 
     @Column(nullable = false, length = 300)
     private String direccion;
@@ -97,19 +98,11 @@ public class Usuario {
         this.fechaNacimiento = fechaNacimiento;
     }
 
-    public String getRegion() {
-        return region;
-    }
-
-    public void setRegion(String region) {
-        this.region = region;
-    }
-
-    public String getComuna() {
+    public Comuna getComuna() {
         return comuna;
     }
 
-    public void setComuna(String comuna) {
+    public void setComuna(Comuna comuna) {
         this.comuna = comuna;
     }
 

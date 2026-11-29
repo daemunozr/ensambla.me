@@ -13,8 +13,10 @@ spring:
 
   jpa:
     hibernate:
-      # update: crea las tablas si no existen y agrega columnas nuevas (solo desarrollo).
-      ddl-auto: update
+      # create-drop (entorno de pruebas): el esquema se crea al arrancar y se elimina al cerrar, y
+      # CargaInicial vuelve a cargar los datos de ejemplo. Los datos no sobreviven a un reinicio y no hay
+      # migraciones: un cambio en las entidades se aplica solo con reiniciar la API.
+      ddl-auto: create-drop
     open-in-view: false
     show-sql: false
 

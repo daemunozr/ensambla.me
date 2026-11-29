@@ -50,8 +50,8 @@ public class AuthService {
     /** El registro publico siempre crea un Cliente, sin importar lo que mande el cuerpo. */
     public UsuarioResponse registro(RegistroRequest request) {
         return usuarioService.crear(new UsuarioRequest(request.run(), request.nombre(), request.apellidos(),
-                request.correo(), request.contrasena(), request.fechaNacimiento(), request.region(),
-                request.comuna(), request.direccion(), TipoUsuario.CLIENTE));
+                request.correo(), request.contrasena(), request.fechaNacimiento(), request.comuna(),
+                request.direccion(), TipoUsuario.CLIENTE));
     }
 
     /** Canjea un token de renovacion por tokens nuevos. El usuario debe seguir existiendo; su rol se toma de la base. */

@@ -3,9 +3,9 @@ import { ZonaAviso } from "../components/Alerta.jsx";
 import Campo from "../components/Campo.jsx";
 import CampoCorreo from "../components/CampoCorreo.jsx";
 import EstadoVacio from "../components/EstadoVacio.jsx";
-import SelectRegionComuna from "../components/SelectRegionComuna.jsx";
+import SelectComuna from "../components/SelectComuna.jsx";
 import { useSesion } from "../context/sesion.js";
-import { comuna, nombreRol } from "../data/datos.js";
+import { nombreRol } from "../data/datos.js";
 import { useFormulario } from "../hooks/useFormulario.js";
 import { useTitulo } from "../hooks/useTitulo.js";
 import { usuarioDeApi } from "../services/adaptadores.js";
@@ -16,7 +16,6 @@ const DATOS = {
 	nombre: [reglas.requerido(), reglas.maximo(50)],
 	apellidos: [reglas.requerido(), reglas.maximo(100)],
 	correo: [reglas.requerido(), reglas.maximo(100), reglas.correo()],
-	region: [reglas.seleccion("Selecciona tu region.")],
 	comuna: [reglas.seleccion("Selecciona tu comuna.")],
 	direccion: [reglas.requerido(), reglas.maximo(300)],
 };
@@ -36,7 +35,6 @@ function DatosPersonales({ cuenta, alGuardar }) {
 		apellidos: cuenta.apellidos,
 		correo: cuenta.correo,
 		fechaNacimiento: cuenta.fechaNacimiento ?? "",
-		region: comuna(cuenta.comuna)?.region ?? "",
 		comuna: cuenta.comuna,
 		direccion: cuenta.direccion,
 	};
@@ -115,7 +113,7 @@ function DatosPersonales({ cuenta, alGuardar }) {
 						sugerencia="Campo opcional."
 						{...registrar("fechaNacimiento")}
 					/>
-					<SelectRegionComuna formulario={formulario} prefijo="perfil" className="col-12 col-md-6" />
+					<SelectComuna formulario={formulario} prefijo="perfil" className="col-12" />
 					<Campo
 						className="col-12"
 						id="perfil-direccion"

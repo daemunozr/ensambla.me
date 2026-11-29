@@ -45,14 +45,9 @@ public record RegistroRequest(
         @Schema(description = "Fecha de nacimiento (AAAA-MM-DD)", example = "2000-05-14")
         LocalDate fechaNacimiento,
 
-        @NotBlank(message = "La region es obligatoria.")
-        @Size(max = 10, message = "La region es un codigo de hasta 10 caracteres, como RM.")
-        @Schema(description = "Codigo de la region", example = "RM")
-        String region,
-
         @NotBlank(message = "La comuna es obligatoria.")
-        @Size(max = 10, message = "La comuna es un codigo de hasta 10 caracteres, como RM-02.")
-        @Schema(description = "Codigo de la comuna", example = "RM-02")
+        @Size(max = 40, message = "La comuna es un codigo de hasta 40 caracteres, como providencia.")
+        @Schema(description = "Codigo de una comuna de GET /comunas", example = "providencia")
         String comuna,
 
         @NotBlank(message = "La direccion es obligatoria.")

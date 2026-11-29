@@ -63,6 +63,8 @@ public class SeguridadConfig {
                         // Catalogo publico: cualquiera lo ve, solo el administrador lo modifica.
                         .requestMatchers(HttpMethod.GET, "/api/v1/categorias/**", "/api/v1/productos/**").permitAll()
                         .requestMatchers("/api/v1/categorias/**", "/api/v1/productos/**").hasRole("ADMIN")
+                        // Las comunas son publicas (el registro las necesita antes de iniciar sesion) y de solo lectura.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/comunas/**").permitAll()
                         // Comprar no exige sesion; con token, la boleta queda a nombre de la cuenta.
                         .requestMatchers(HttpMethod.POST, "/api/v1/boletas").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/boletas/**").hasAnyRole("ADMIN", "LOGISTICA", "CLIENTE")

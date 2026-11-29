@@ -36,8 +36,7 @@ async function llenarValido(cambios = {}) {
 	await userEvent.type(campo("Correo"), v.correo);
 	await userEvent.type(campo("Contrasena"), v.contrasena);
 	await userEvent.selectOptions(campo("Tipo de usuario"), "CLIENTE");
-	await userEvent.selectOptions(campo("Region"), "RM");
-	await userEvent.selectOptions(campo("Comuna"), "RM-01");
+	await userEvent.selectOptions(campo("Comuna"), "santiago");
 	await userEvent.type(campo("Direccion"), "Calle 123");
 }
 
@@ -91,7 +90,7 @@ describe("admin / FormularioUsuario", () => {
 			await guardar();
 
 			await waitFor(() => expect(screen.getByTestId("ubicacion")).toHaveTextContent("/admin/usuarios?guardado=111111111"));
-			expect(usuario("111111111")).toMatchObject({ nombre: "Ana", tipoUsuario: "CLIENTE", comuna: "RM-01" });
+			expect(usuario("111111111")).toMatchObject({ nombre: "Ana", tipoUsuario: "CLIENTE", comuna: "santiago" });
 		});
 
 		it("un RUN que ya existe se rechaza y se queda en el formulario", async () => {
@@ -114,13 +113,25 @@ describe("admin / FormularioUsuario", () => {
 			expect(usuario("111111111")).toBeUndefined();
 		});
 
-		it("al cambiar la region se recargan las comunas", async () => {
+		it("no hay select de region: la comuna ofrece las 78 de la API", () => {
 			montar();
 
-			await userEvent.selectOptions(campo("Region"), "BI");
+			expect(screen.queryByLabelText(/^Region/)).not.toBeInTheDocument();
+			expect(campo("Comuna").querySelector("option[value='santiago']")).not.toBeNull();
+			expect(campo("Comuna").querySelector("option[value='concepcion']")).not.toBeNull();
+			expect(campo("Comuna").querySelectorAll("option")).toHaveLength(79);
+		});
 
-			expect(campo("Comuna").querySelector("option[value='RM-01']")).toBeNull();
-			expect(campo("Comuna").querySelector("option[value='BI-01']")).not.toBeNull();
+		it("con una comuna que la API no conoce, el servidor la rechaza y no crea el usuario", async () => {
+			montar();
+			await llenarValido();
+			// La interfaz solo ofrece comunas validas; la API rechaza igual un codigo ajeno.
+			baseDeDatos().comunas = baseDeDatos().comunas.filter((c) => c.codigo !== "santiago");
+
+			await guardar();
+
+			expect(await screen.findByRole("alert")).toHaveTextContent("No existe la comuna santiago.");
+			expect(usuario("111111111")).toBeUndefined();
 		});
 	});
 
@@ -131,8 +142,7 @@ describe("admin / FormularioUsuario", () => {
 			expect(screen.getByRole("heading", { level: 1, name: "Editar Camila Soto Vera" })).toBeInTheDocument();
 			expect(campo("RUN")).toHaveValue("123456785");
 			expect(campo("RUN")).toHaveAttribute("readonly");
-			expect(campo("Region")).toHaveValue("RM");
-			expect(campo("Comuna")).toHaveValue("RM-04");
+			expect(campo("Comuna")).toHaveValue("nunoa");
 			expect(campo("Tipo de usuario")).toHaveValue("CLIENTE");
 		});
 

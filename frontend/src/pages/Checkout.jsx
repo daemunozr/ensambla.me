@@ -5,11 +5,11 @@ import Campo from "../components/Campo.jsx";
 import CampoCorreo from "../components/CampoCorreo.jsx";
 import EstadoVacio from "../components/EstadoVacio.jsx";
 import ResumenPedido from "../components/ResumenPedido.jsx";
-import SelectRegionComuna from "../components/SelectRegionComuna.jsx";
+import SelectComuna from "../components/SelectComuna.jsx";
 import { useCarrito } from "../context/carrito.js";
 import { useDatos } from "../context/datos.js";
 import { useSesion } from "../context/sesion.js";
-import { comuna, producto as buscarProducto } from "../data/datos.js";
+import { producto as buscarProducto } from "../data/datos.js";
 import { useFormulario } from "../hooks/useFormulario.js";
 import { useTitulo } from "../hooks/useTitulo.js";
 import { OPCIONES_ENTREGA, consolidar, costoEnvio, faltantes } from "../logic/checkout.js";
@@ -29,7 +29,6 @@ const VACIO = {
 	nombre: "",
 	apellidos: "",
 	correo: "",
-	region: "",
 	comuna: "",
 	direccion: "",
 	tarjeta: "",
@@ -42,7 +41,6 @@ const DATOS_DE_ENVIO = {
 	nombre: [reglas.requerido(), reglas.maximo(50)],
 	apellidos: [reglas.requerido(), reglas.maximo(100)],
 	correo: [reglas.requerido(), reglas.maximo(100), reglas.correo()],
-	region: [reglas.seleccion("Selecciona tu region.")],
 	comuna: [reglas.seleccion("Selecciona tu comuna.")],
 	direccion: [reglas.requerido(), reglas.maximo(300)],
 };
@@ -67,7 +65,6 @@ function valoresIniciales(estado, cuenta) {
 		nombre: cuenta.nombre,
 		apellidos: cuenta.apellidos,
 		correo: cuenta.correo,
-		region: comuna(cuenta.comuna)?.region ?? "",
 		comuna: cuenta.comuna,
 		direccion: cuenta.direccion,
 	};
@@ -119,7 +116,6 @@ function Formulario({ lineas, subtotal, cuenta, onTerminar }) {
 					nombre: datos.nombre,
 					apellidos: datos.apellidos,
 					correo: datos.correo,
-					region: datos.region,
 					comuna: datos.comuna,
 					direccion: datos.direccion,
 					entrega,
@@ -211,7 +207,7 @@ function Formulario({ lineas, subtotal, cuenta, onTerminar }) {
 									sugerencia="Dominios aceptados: @duoc.cl, @profesor.duoc.cl y @gmail.com."
 									{...props("correo")}
 								/>
-								<SelectRegionComuna formulario={formulario} prefijo="checkout" className="col-12 col-md-6" />
+								<SelectComuna formulario={formulario} prefijo="checkout" className="col-12" />
 								<Campo
 									className="col-12"
 									id="checkout-direccion"

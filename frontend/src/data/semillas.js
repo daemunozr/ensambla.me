@@ -2,7 +2,7 @@
  * Datos de prueba del sistema (fuente de datos simulada).
  *
  * Replican el modelo logico del README (seccion 4): Categoria, Producto,
- * Compatibilidad, Region, Comuna, Rol, Usuario, Orden, Item de orden y Blog.
+ * Compatibilidad, Comuna, Rol, Usuario, Orden, Item de orden y Blog.
  * Productos y usuarios son solo la semilla: la copia de trabajo vive en
  * sessionStorage (ver data/datos.js).
  */
@@ -327,51 +327,92 @@ export const compatibilidad = Object.entries(paresDeCompatibilidad).flatMap(([pr
 	admisibles.map((admisible) => ({ producto, admisible })),
 );
 
-/* --------------------------------------------------------- Region y Comuna */
-export const regiones = [
-	{ codigo: "AP", nombre: "Arica y Parinacota" },
-	{ codigo: "TA", nombre: "Tarapaca" },
-	{ codigo: "AN", nombre: "Antofagasta" },
-	{ codigo: "AT", nombre: "Atacama" },
-	{ codigo: "CO", nombre: "Coquimbo" },
-	{ codigo: "VS", nombre: "Valparaiso" },
-	{ codigo: "RM", nombre: "Metropolitana de Santiago" },
-	{ codigo: "LI", nombre: "O'Higgins" },
-	{ codigo: "ML", nombre: "Maule" },
-	{ codigo: "NB", nombre: "Nuble" },
-	{ codigo: "BI", nombre: "Biobio" },
-	{ codigo: "AR", nombre: "La Araucania" },
-	{ codigo: "LR", nombre: "Los Rios" },
-	{ codigo: "LL", nombre: "Los Lagos" },
-	{ codigo: "AI", nombre: "Aysen" },
-	{ codigo: "MA", nombre: "Magallanes" },
-];
-
-// La comuna determina su region (3NF): la region vive aqui y no en Usuario.
+/* ------------------------------------------------------------------ Comuna
+   Lo unico geografico que guarda el sistema: del despacho se encarga una empresa de
+   logistica que ya conoce la region y el resto de la geografia, asi que no hay regiones.
+   Son las mismas 78 comunas que carga el backend (backend/src/main/resources/comunas.csv);
+   en la aplicacion se piden a GET /comunas y esto solo alimenta la API simulada de las
+   pruebas. El codigo es el nombre en minusculas y con guiones. */
 export const comunas = [
-	["AP", ["Arica", "Camarones", "Putre", "General Lagos"]],
-	["TA", ["Iquique", "Alto Hospicio", "Pozo Almonte", "Pica"]],
-	["AN", ["Antofagasta", "Calama", "Tocopilla", "Mejillones", "Taltal"]],
-	["AT", ["Copiapo", "Vallenar", "Caldera", "Chanaral", "Huasco"]],
-	["CO", ["La Serena", "Coquimbo", "Ovalle", "Illapel", "Vicuna"]],
-	["VS", ["Valparaiso", "Vina del Mar", "Quilpue", "Villa Alemana", "San Antonio", "Quillota"]],
-	["RM", ["Santiago", "Providencia", "Las Condes", "Nunoa", "Maipu", "Puente Alto", "La Florida", "Recoleta"]],
-	["LI", ["Rancagua", "San Fernando", "Rengo", "Machali", "Santa Cruz"]],
-	["ML", ["Talca", "Curico", "Linares", "Constitucion", "Cauquenes"]],
-	["NB", ["Chillan", "San Carlos", "Bulnes", "Quirihue"]],
-	["BI", ["Concepcion", "Talcahuano", "Los Angeles", "Chiguayante", "Coronel"]],
-	["AR", ["Temuco", "Padre Las Casas", "Villarrica", "Pucon", "Angol"]],
-	["LR", ["Valdivia", "La Union", "Rio Bueno", "Panguipulli"]],
-	["LL", ["Puerto Montt", "Osorno", "Castro", "Puerto Varas", "Ancud"]],
-	["AI", ["Coyhaique", "Puerto Aysen", "Chile Chico", "Cochrane"]],
-	["MA", ["Punta Arenas", "Puerto Natales", "Porvenir", "Cabo de Hornos"]],
-].flatMap(([region, nombres]) =>
-	nombres.map((nombre, i) => ({
-		codigo: `${region}-${String(i + 1).padStart(2, "0")}`,
-		nombre,
-		region,
-	})),
-);
+	{ codigo: "alto-hospicio", nombre: "Alto Hospicio" },
+	{ codigo: "ancud", nombre: "Ancud" },
+	{ codigo: "angol", nombre: "Angol" },
+	{ codigo: "antofagasta", nombre: "Antofagasta" },
+	{ codigo: "arica", nombre: "Arica" },
+	{ codigo: "bulnes", nombre: "Bulnes" },
+	{ codigo: "cabo-de-hornos", nombre: "Cabo de Hornos" },
+	{ codigo: "calama", nombre: "Calama" },
+	{ codigo: "caldera", nombre: "Caldera" },
+	{ codigo: "camarones", nombre: "Camarones" },
+	{ codigo: "castro", nombre: "Castro" },
+	{ codigo: "cauquenes", nombre: "Cauquenes" },
+	{ codigo: "chanaral", nombre: "Chanaral" },
+	{ codigo: "chiguayante", nombre: "Chiguayante" },
+	{ codigo: "chile-chico", nombre: "Chile Chico" },
+	{ codigo: "chillan", nombre: "Chillan" },
+	{ codigo: "cochrane", nombre: "Cochrane" },
+	{ codigo: "concepcion", nombre: "Concepcion" },
+	{ codigo: "constitucion", nombre: "Constitucion" },
+	{ codigo: "copiapo", nombre: "Copiapo" },
+	{ codigo: "coquimbo", nombre: "Coquimbo" },
+	{ codigo: "coronel", nombre: "Coronel" },
+	{ codigo: "coyhaique", nombre: "Coyhaique" },
+	{ codigo: "curico", nombre: "Curico" },
+	{ codigo: "general-lagos", nombre: "General Lagos" },
+	{ codigo: "huasco", nombre: "Huasco" },
+	{ codigo: "illapel", nombre: "Illapel" },
+	{ codigo: "iquique", nombre: "Iquique" },
+	{ codigo: "la-florida", nombre: "La Florida" },
+	{ codigo: "la-serena", nombre: "La Serena" },
+	{ codigo: "la-union", nombre: "La Union" },
+	{ codigo: "las-condes", nombre: "Las Condes" },
+	{ codigo: "linares", nombre: "Linares" },
+	{ codigo: "los-angeles", nombre: "Los Angeles" },
+	{ codigo: "machali", nombre: "Machali" },
+	{ codigo: "maipu", nombre: "Maipu" },
+	{ codigo: "mejillones", nombre: "Mejillones" },
+	{ codigo: "nunoa", nombre: "Nunoa" },
+	{ codigo: "osorno", nombre: "Osorno" },
+	{ codigo: "ovalle", nombre: "Ovalle" },
+	{ codigo: "padre-las-casas", nombre: "Padre Las Casas" },
+	{ codigo: "panguipulli", nombre: "Panguipulli" },
+	{ codigo: "pica", nombre: "Pica" },
+	{ codigo: "porvenir", nombre: "Porvenir" },
+	{ codigo: "pozo-almonte", nombre: "Pozo Almonte" },
+	{ codigo: "providencia", nombre: "Providencia" },
+	{ codigo: "pucon", nombre: "Pucon" },
+	{ codigo: "puente-alto", nombre: "Puente Alto" },
+	{ codigo: "puerto-aysen", nombre: "Puerto Aysen" },
+	{ codigo: "puerto-montt", nombre: "Puerto Montt" },
+	{ codigo: "puerto-natales", nombre: "Puerto Natales" },
+	{ codigo: "puerto-varas", nombre: "Puerto Varas" },
+	{ codigo: "punta-arenas", nombre: "Punta Arenas" },
+	{ codigo: "putre", nombre: "Putre" },
+	{ codigo: "quillota", nombre: "Quillota" },
+	{ codigo: "quilpue", nombre: "Quilpue" },
+	{ codigo: "quirihue", nombre: "Quirihue" },
+	{ codigo: "rancagua", nombre: "Rancagua" },
+	{ codigo: "recoleta", nombre: "Recoleta" },
+	{ codigo: "rengo", nombre: "Rengo" },
+	{ codigo: "rio-bueno", nombre: "Rio Bueno" },
+	{ codigo: "san-antonio", nombre: "San Antonio" },
+	{ codigo: "san-carlos", nombre: "San Carlos" },
+	{ codigo: "san-fernando", nombre: "San Fernando" },
+	{ codigo: "santa-cruz", nombre: "Santa Cruz" },
+	{ codigo: "santiago", nombre: "Santiago" },
+	{ codigo: "talca", nombre: "Talca" },
+	{ codigo: "talcahuano", nombre: "Talcahuano" },
+	{ codigo: "taltal", nombre: "Taltal" },
+	{ codigo: "temuco", nombre: "Temuco" },
+	{ codigo: "tocopilla", nombre: "Tocopilla" },
+	{ codigo: "valdivia", nombre: "Valdivia" },
+	{ codigo: "vallenar", nombre: "Vallenar" },
+	{ codigo: "valparaiso", nombre: "Valparaiso" },
+	{ codigo: "vicuna", nombre: "Vicuna" },
+	{ codigo: "villa-alemana", nombre: "Villa Alemana" },
+	{ codigo: "villarrica", nombre: "Villarrica" },
+	{ codigo: "vina-del-mar", nombre: "Vina del Mar" },
+];
 
 /* ------------------------------------------------------------------- Rol
    La relacion contiene exactamente tres filas (ver modelo logico, 3.2). */
@@ -387,31 +428,31 @@ export const usuarios = [
 	{
 		run: "190110222", nombre: "Daniel", apellidos: "Munoz Rojas",
 		correo: "admin@duoc.cl", contrasena: "admin1234",
-		fechaNacimiento: "1998-04-12", comuna: "RM-02",
+		fechaNacimiento: "1998-04-12", comuna: "providencia",
 		direccion: "Av. Providencia 1760, Providencia", tipoUsuario: "ADMIN",
 	},
 	{
 		run: "152345674", nombre: "Jorge", apellidos: "Perez Lillo",
 		correo: "bodega@duoc.cl", contrasena: "bodega123",
-		fechaNacimiento: "1990-09-30", comuna: "VS-03",
+		fechaNacimiento: "1990-09-30", comuna: "quilpue",
 		direccion: "Calle Valparaiso 1210, Quilpue", tipoUsuario: "LOGISTICA",
 	},
 	{
 		run: "123456785", nombre: "Camila", apellidos: "Soto Vera",
 		correo: "camila@gmail.com", contrasena: "cliente123",
-		fechaNacimiento: "2001-01-24", comuna: "RM-04",
+		fechaNacimiento: "2001-01-24", comuna: "nunoa",
 		direccion: "Irarrazaval 2550, Nunoa", tipoUsuario: "CLIENTE",
 	},
 	{
 		run: "201234565", nombre: "Matias", apellidos: "Rivas Gomez",
 		correo: "matias@gmail.com", contrasena: "matias12",
-		fechaNacimiento: "2003-07-08", comuna: "BI-01",
+		fechaNacimiento: "2003-07-08", comuna: "concepcion",
 		direccion: "Barros Arana 890, Concepcion", tipoUsuario: "CLIENTE",
 	},
 	{
 		run: "98765433", nombre: "Patricia", apellidos: "Alvarez Diaz",
 		correo: "patricia@profesor.duoc.cl", contrasena: "docente1",
-		fechaNacimiento: "1985-11-03", comuna: "RM-01",
+		fechaNacimiento: "1985-11-03", comuna: "santiago",
 		direccion: "Alameda 1449, Santiago", tipoUsuario: "CLIENTE",
 	},
 ];
@@ -426,43 +467,43 @@ export const ordenes = [
 	{
 		numero: "ORD-2026-0001", cliente: "123456785", fecha: "2026-09-12",
 		nombre: "Camila Soto Vera", correo: "camila@gmail.com",
-		direccion: "Irarrazaval 2550, Nunoa", comuna: "RM-04",
+		direccion: "Irarrazaval 2550, Nunoa", comuna: "nunoa",
 		entrega: "DOMICILIO", costoEnvio: 0, medioPago: "Tarjeta terminada en 4242",
 	},
 	{
 		numero: "ORD-2026-0002", cliente: "201234565", fecha: "2026-09-18",
 		nombre: "Matias Rivas Gomez", correo: "matias@gmail.com",
-		direccion: "Barros Arana 890, Concepcion", comuna: "BI-01",
+		direccion: "Barros Arana 890, Concepcion", comuna: "concepcion",
 		entrega: "DOMICILIO", costoEnvio: 0, medioPago: "Tarjeta terminada en 4242",
 	},
 	{
 		numero: "ORD-2026-0003", cliente: "98765433", fecha: "2026-09-23",
 		nombre: "Patricia Alvarez Diaz", correo: "patricia@profesor.duoc.cl",
-		direccion: "Alameda 1449, Santiago", comuna: "RM-01",
+		direccion: "Alameda 1449, Santiago", comuna: "santiago",
 		entrega: "RETIRO", costoEnvio: 0, medioPago: "Tarjeta terminada en 4242",
 	},
 	{
 		numero: "ORD-2026-0004", cliente: "123456785", fecha: "2026-09-27",
 		nombre: "Camila Soto Vera", correo: "camila@gmail.com",
-		direccion: "Irarrazaval 2550, Nunoa", comuna: "RM-04",
+		direccion: "Irarrazaval 2550, Nunoa", comuna: "nunoa",
 		entrega: "DOMICILIO", costoEnvio: 0, medioPago: "Tarjeta terminada en 4242",
 	},
 	{
 		numero: "ORD-2026-0005", cliente: "201234565", fecha: "2026-10-03",
 		nombre: "Matias Rivas Gomez", correo: "matias@gmail.com",
-		direccion: "Barros Arana 890, Concepcion", comuna: "BI-01",
+		direccion: "Barros Arana 890, Concepcion", comuna: "concepcion",
 		entrega: "DOMICILIO", costoEnvio: 4990, medioPago: "Tarjeta terminada en 4242",
 	},
 	{
 		numero: "ORD-2026-0006", cliente: "98765433", fecha: "2026-10-09",
 		nombre: "Patricia Alvarez Diaz", correo: "patricia@profesor.duoc.cl",
-		direccion: "Alameda 1449, Santiago", comuna: "RM-01",
+		direccion: "Alameda 1449, Santiago", comuna: "santiago",
 		entrega: "RETIRO", costoEnvio: 0, medioPago: "Tarjeta terminada en 4242",
 	},
 	{
 		numero: "ORD-2026-0007", cliente: "", fecha: "2026-10-14",
 		nombre: "Sofia Contreras Pino", correo: "sofia.contreras@gmail.com",
-		direccion: "Los Leones 1200, Providencia", comuna: "RM-02",
+		direccion: "Los Leones 1200, Providencia", comuna: "providencia",
 		entrega: "DOMICILIO", costoEnvio: 0, medioPago: "Tarjeta terminada en 4242",
 	},
 ];

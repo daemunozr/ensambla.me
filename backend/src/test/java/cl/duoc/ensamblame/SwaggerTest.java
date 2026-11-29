@@ -38,6 +38,7 @@ class SwaggerTest {
     private static final List<String> RUTAS = List.of(
             "/api/v1/auth/login", "/api/v1/auth/registro", "/api/v1/auth/refresh",
             "/api/v1/categorias", "/api/v1/categorias/{codigo}",
+            "/api/v1/comunas",
             "/api/v1/productos", "/api/v1/productos/{sku}",
             "/api/v1/usuarios", "/api/v1/usuarios/me", "/api/v1/usuarios/{run}",
             "/api/v1/boletas", "/api/v1/boletas/{numero}");
@@ -112,7 +113,8 @@ class SwaggerTest {
         JsonNode paths = especificacion().get("paths");
         for (String[] publica : new String[][] {
                 {"/api/v1/auth/login", "post"}, {"/api/v1/auth/registro", "post"}, {"/api/v1/auth/refresh", "post"},
-                {"/api/v1/categorias", "get"}, {"/api/v1/productos", "get"}, {"/api/v1/productos/{sku}", "get"}}) {
+                {"/api/v1/categorias", "get"}, {"/api/v1/comunas", "get"},
+                {"/api/v1/productos", "get"}, {"/api/v1/productos/{sku}", "get"}}) {
             JsonNode operacion = paths.get(publica[0]).get(publica[1]);
             assertThat(operacion.path("security").isEmpty()).as("security de %s %s", publica[1], publica[0]).isTrue();
             assertThat(operacion.at("/responses/403").isMissingNode()).as("403 de %s %s", publica[1], publica[0]).isTrue();
@@ -143,6 +145,80 @@ class SwaggerTest {
         mockMvc.perform(get("/api/v1/boletas").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3));
+    }
+
+    // --- Comunas (sin regiones) ---
+
+    private static final String REGISTRO = """
+            {"run": "%s", "nombre": "Prueba", "apellidos": "Comuna", "correo": "%s",
+             "contrasena": "clave1234", %s "comuna": "%s", "direccion": "Calle 123"}
+            """;
+
+    @Test
+    void laCargaInicialSiembraLas78ComunasYSeVenSinSesion() throws Exception {
+        mockMvc.perform(get("/api/v1/comunas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(78))
+                .andExpect(jsonPath("$[0].codigo").value("alto-hospicio"))
+                .andExpect(jsonPath("$[0].nombre").value("Alto Hospicio"))
+                .andExpect(jsonPath("$[0].region").doesNotExist());
+    }
+
+    @Test
+    void laRespuestaDeUnUsuarioTraeLaComunaYNingunaRegion() throws Exception {
+        String login = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"camila@gmail.com\",\"contrasena\":\"cliente123\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = mapper.readTree(login).get("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/usuarios/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comuna").value("nunoa"))
+                .andExpect(jsonPath("$.region").doesNotExist());
+    }
+
+    @Test
+    void elRegistroAceptaUnaComunaConocidaEIgnoraUnaRegionLegada() throws Exception {
+        // Un cliente anterior a este cambio aun puede mandar "region": se ignora, no rompe el registro.
+        mockMvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.formatted("201112222", "legado@gmail.com", "\"region\": \"RM\",", "nunoa")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.comuna").value("nunoa"))
+                .andExpect(jsonPath("$.region").doesNotExist());
+    }
+
+    @Test
+    void elRegistroConUnaComunaInexistenteResponde404YNoCreaLaCuenta() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.formatted("203334443", "fantasma@gmail.com", "", "no-existe")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").value("No existe la comuna no-existe."));
+
+        // Como la cuenta no se creo, el mismo RUN y correo se pueden registrar despues con una comuna valida.
+        mockMvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.formatted("203334443", "fantasma@gmail.com", "", "santiago")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void unaCompraConUnaComunaInexistenteResponde404YNoDescuentaStock() throws Exception {
+        int antes = mapper.readTree(mockMvc.perform(get("/api/v1/productos/PER-KB-MECH"))
+                .andReturn().getResponse().getContentAsString()).get("stock").asInt();
+        String compra = """
+                {"nombre": "Pedro", "correo": "pedro@gmail.com", "direccion": "Av. Matta 410",
+                 "comuna": "no-existe", "entrega": "DOMICILIO", "medioPago": "Tarjeta",
+                 "lineas": [{"sku": "PER-KB-MECH", "cantidad": 1}]}
+                """;
+
+        mockMvc.perform(post("/api/v1/boletas").contentType(MediaType.APPLICATION_JSON).content(compra))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").value("No existe la comuna no-existe."));
+
+        int despues = mapper.readTree(mockMvc.perform(get("/api/v1/productos/PER-KB-MECH"))
+                .andReturn().getResponse().getContentAsString()).get("stock").asInt();
+        assertThat(despues).isEqualTo(antes);
     }
 
     @Test

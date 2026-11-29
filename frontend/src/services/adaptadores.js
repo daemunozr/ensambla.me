@@ -3,7 +3,6 @@
  * La interfaz conserva su forma (ordenes con "cliente", items con "producto"...)
  * para que logic/, las tablas y los reportes no dependan del formato del servidor.
  */
-import { comunas } from "../data/semillas.js";
 
 const numeroONulo = (valor) => (valor === "" || valor === null || valor === undefined ? null : Number(valor));
 const textoONulo = (valor) => (valor === "" || valor === undefined ? null : valor);
@@ -46,9 +45,6 @@ export function usuarioDeApi(u) {
 	return { ...u, fechaNacimiento: u.fechaNacimiento ?? "" };
 }
 
-/** La region no se captura aparte: se deduce de la comuna (RM-02 -> RM). */
-const regionDe = (comuna) => comunas.find((c) => c.codigo === comuna)?.region ?? "";
-
 export const usuarioParaApi = (u) => ({
 	run: u.run,
 	nombre: u.nombre,
@@ -57,7 +53,6 @@ export const usuarioParaApi = (u) => ({
 	// Al editar desde el panel puede ir vacia: la API conserva la actual.
 	contrasena: textoONulo(u.contrasena),
 	fechaNacimiento: textoONulo(u.fechaNacimiento),
-	region: u.region || regionDe(u.comuna),
 	comuna: u.comuna,
 	direccion: u.direccion,
 	tipoUsuario: u.tipoUsuario,
@@ -73,7 +68,6 @@ export const perfilParaApi = (u) => ({
 	apellidos: u.apellidos,
 	correo: correoParaApi(u.correo),
 	fechaNacimiento: textoONulo(u.fechaNacimiento),
-	region: u.region || regionDe(u.comuna),
 	comuna: u.comuna,
 	direccion: u.direccion,
 	contrasenaActual: textoONulo(u.contrasenaActual),

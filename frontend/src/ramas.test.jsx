@@ -12,7 +12,7 @@ import Nav from "./components/layout/Nav.jsx";
 import { useDatos } from "./context/datos.js";
 import { useSesion } from "./context/sesion.js";
 import SesionProvider from "./context/SesionProvider.jsx";
-import { itemsDeOrden, nombreRegionDeComuna, orden, ordenes, totalOrden } from "./data/datos.js";
+import { itemsDeOrden, nombreComuna, orden, ordenes, totalOrden } from "./data/datos.js";
 import { useFormulario } from "./hooks/useFormulario.js";
 import { agregarArmado, agregarProducto, cambiarCantidad } from "./logic/carrito.js";
 import { topClientes } from "./logic/reportes.js";
@@ -108,7 +108,7 @@ describe("SesionProvider con el almacenamiento fallando", () => {
 		await act(async () => {
 			await result.current.iniciar("admin@duoc.cl", "admin1234");
 		});
-		const cuenta = { run: "190110222", nombre: "Admin", apellidos: "Sistema", correo: "admin@duoc.cl", comuna: "RM-01", direccion: "Calle 1" };
+		const cuenta = { run: "190110222", nombre: "Admin", apellidos: "Sistema", correo: "admin@duoc.cl", comuna: "santiago", direccion: "Calle 1" };
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
 			throw new Error("lleno");
 		});
@@ -123,8 +123,8 @@ describe("SesionProvider con el almacenamiento fallando", () => {
 });
 
 describe("datos con referencias que no existen", () => {
-	it("una comuna desconocida no tiene region", () => {
-		expect(nombreRegionDeComuna("XX-99")).toBe("");
+	it("una comuna desconocida no tiene nombre", () => {
+		expect(nombreComuna("no-existe")).toBe("");
 	});
 
 	it("el total de una orden inexistente es cero", () => {

@@ -77,15 +77,15 @@ describe("Campo", () => {
 	describe("como", () => {
 		it("select usa form-select y muestra sus opciones", () => {
 			render(
-				<Campo como="select" id="region" etiqueta="Region">
-					<option value="RM">Metropolitana</option>
+				<Campo como="select" id="comuna" etiqueta="Comuna">
+					<option value="nunoa">Nunoa</option>
 				</Campo>,
 			);
 
-			const control = screen.getByLabelText("Region");
+			const control = screen.getByLabelText("Comuna");
 			expect(control.tagName).toBe("SELECT");
 			expect(control).toHaveClass("form-select");
-			expect(screen.getByRole("option", { name: "Metropolitana" })).toBeInTheDocument();
+			expect(screen.getByRole("option", { name: "Nunoa" })).toBeInTheDocument();
 		});
 
 		it("textarea usa form-control", () => {

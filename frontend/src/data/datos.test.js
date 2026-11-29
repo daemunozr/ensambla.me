@@ -8,14 +8,15 @@ const CAMILA = sesionDe({ run: "123456785", nombre: "Camila", apellidos: "Soto V
 // Administrador que si existe entre los usuarios de la API falsa, para las reglas sobre la propia cuenta.
 const DANIEL = sesionDe({ run: "190110222", nombre: "Daniel", apellidos: "Munoz Rojas", correo: "daniel@duoc.cl", tipoUsuario: "ADMIN" });
 
-const COMPRADOR = { nombre: "Pedro Rojas", correo: "pedro@gmail.com", direccion: "Calle 1", comuna: "RM-01" };
+const COMPRADOR = { nombre: "Pedro Rojas", correo: "pedro@gmail.com", direccion: "Calle 1", comuna: "santiago" };
 const UNA_LINEA = [{ linea: 1, producto: "PER-MOUSE-RGB", cantidad: 1, armado: null }];
 
 describe("datos: carga desde la API", () => {
 	beforeEach(() => datos.vaciarTodo());
 
-	it("el catalogo llena productos y categorias con la forma de la interfaz", async () => {
+	it("el catalogo llena productos, categorias y comunas con la forma de la interfaz", async () => {
 		expect(datos.productos()).toEqual([]);
+		expect(datos.comunas()).toEqual([]);
 
 		const resultado = await datos.cargarCatalogo();
 
@@ -24,6 +25,30 @@ describe("datos: carga desde la API", () => {
 		expect(datos.producto("CPU-R5-7600")).toMatchObject({ sku: "CPU-R5-7600", precio: expect.any(Number) });
 		expect(datos.producto("CPU-R5-7600")).not.toHaveProperty("nombreCategoria");
 		expect(datos.categoria("cpu")).toMatchObject({ codigo: "cpu", orden: 1 });
+	});
+
+	it("las comunas vienen de GET /comunas, ordenadas, y no llevan region", async () => {
+		await datos.cargarCatalogo();
+
+		expect(rutas()).toContain("GET /comunas");
+		expect(datos.comunas()).toHaveLength(78);
+		expect(datos.comunas()[0]).toEqual({ codigo: "alto-hospicio", nombre: "Alto Hospicio" });
+		expect(datos.comuna("nunoa")).toEqual({ codigo: "nunoa", nombre: "Nunoa" });
+		expect(datos.nombreComuna("nunoa")).toBe("Nunoa");
+		expect(datos.nombreComuna("no-existe")).toBe("");
+	});
+
+	it("si las comunas no llegan, el catalogo no se da por cargado", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (url) =>
+			String(url).endsWith("/comunas")
+				? new Response(JSON.stringify({ estado: 500, mensaje: "Error interno." }), { status: 500, headers: { "Content-Type": "application/json" } })
+				: new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } }),
+		));
+
+		const resultado = await datos.cargarCatalogo();
+
+		expect(resultado).toEqual({ ok: false, mensaje: "Error interno." });
+		expect(datos.comunas()).toEqual([]);
 	});
 
 	it("si la API falla devuelve el motivo y no toca lo que ya habia", async () => {
@@ -97,7 +122,7 @@ describe("datos: escrituras", () => {
 		});
 
 		expect(resultado).toMatchObject({ ok: true, mensaje: "El producto TST-1 se creo correctamente." });
-		expect(rutas()).toEqual(["POST /productos", "GET /productos", "GET /categorias"]);
+		expect(rutas()).toEqual(["POST /productos", "GET /productos", "GET /categorias", "GET /comunas"]);
 		expect(llamadas[0].cuerpo).toMatchObject({ precio: 1500, descuento: null, stock: 3, stockCritico: null });
 		expect(datos.producto("TST-1")).toMatchObject({ precio: 1500, descuento: "" });
 	});
@@ -128,14 +153,15 @@ describe("datos: escrituras", () => {
 		expect(datos.producto("CPU-R5-7600")).toBeDefined();
 	});
 
-	it("crear un usuario envia la region deducida y recarga los usuarios", async () => {
+	it("crear un usuario envia su comuna, sin region, y recarga los usuarios", async () => {
 		const resultado = await datos.crearUsuario({
 			run: "111111111", nombre: "Ana", apellidos: "Pinto", correo: "ana@gmail.com", contrasena: "ana1234",
-			fechaNacimiento: "", comuna: "RM-01", direccion: "Calle 1", tipoUsuario: "LOGISTICA",
+			fechaNacimiento: "", comuna: "santiago", direccion: "Calle 1", tipoUsuario: "LOGISTICA",
 		});
 
 		expect(resultado.ok).toBe(true);
-		expect(llamadas[0].cuerpo).toMatchObject({ region: "RM", fechaNacimiento: null, tipoUsuario: "LOGISTICA" });
+		expect(llamadas[0].cuerpo).toMatchObject({ comuna: "santiago", fechaNacimiento: null, tipoUsuario: "LOGISTICA" });
+		expect(llamadas[0].cuerpo).not.toHaveProperty("region");
 		expect(datos.usuario("111111111")).toMatchObject({ tipoUsuario: "LOGISTICA" });
 	});
 
@@ -149,7 +175,7 @@ describe("datos: escrituras", () => {
 	it("el correo viaja a la API en minusculas y sin espacios, como se valido", async () => {
 		await datos.crearUsuario({
 			run: "111111111", nombre: "Ana", apellidos: "Pinto", correo: " Ana@GMAIL.com ", contrasena: "ana1234",
-			fechaNacimiento: "", comuna: "RM-01", direccion: "Calle 1", tipoUsuario: "CLIENTE",
+			fechaNacimiento: "", comuna: "santiago", direccion: "Calle 1", tipoUsuario: "CLIENTE",
 		});
 
 		expect(llamadas[0].cuerpo.correo).toBe("ana@gmail.com");

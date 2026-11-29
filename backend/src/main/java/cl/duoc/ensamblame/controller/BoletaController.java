@@ -70,7 +70,7 @@ public class BoletaController {
     @ApiResponse(responseCode = "201", description = "Boleta creada")
     @ApiResponse(responseCode = "400", description = "Datos invalidos")
     @ApiResponse(responseCode = "401", description = "Se envio un token invalido o vencido")
-    @ApiResponse(responseCode = "404", description = "No existe un producto")
+    @ApiResponse(responseCode = "404", description = "No existe un producto o la comuna")
     @ApiResponse(responseCode = "409", description = "Sin stock suficiente")
     @SecurityRequirement(name = "bearerAuth")
     @PostMapping

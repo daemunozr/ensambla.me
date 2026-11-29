@@ -37,7 +37,7 @@ class AuthControllerTest {
 
     private static final String REGISTRO_VALIDO = """
             {"run": "123456785", "nombre": "Camila", "apellidos": "Soto Vera", "correo": "camila@gmail.com",
-             "contrasena": "cliente123", "region": "RM", "comuna": "RM-04", "direccion": "Irarrazaval 2550"}
+             "contrasena": "cliente123", "comuna": "nunoa", "direccion": "Irarrazaval 2550"}
             """;
 
     @BeforeEach
@@ -84,11 +84,22 @@ class AuthControllerTest {
     @Test
     void registroValidoResponde201() throws Exception {
         when(authService.registro(any(RegistroRequest.class))).thenReturn(new UsuarioResponse("123456785", "Camila",
-                "Soto Vera", "camila@gmail.com", null, "RM", "RM-04", "Irarrazaval 2550", TipoUsuario.CLIENTE));
+                "Soto Vera", "camila@gmail.com", null, "nunoa", "Irarrazaval 2550", TipoUsuario.CLIENTE));
 
         mockMvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON).content(REGISTRO_VALIDO))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.tipoUsuario").value("CLIENTE"));
+                .andExpect(jsonPath("$.tipoUsuario").value("CLIENTE"))
+                .andExpect(jsonPath("$.comuna").value("nunoa"))
+                .andExpect(jsonPath("$.region").doesNotExist());
+    }
+
+    @Test
+    void registroSinComunaResponde400() throws Exception {
+        String sinComuna = REGISTRO_VALIDO.replace("\"comuna\": \"nunoa\", ", "");
+
+        mockMvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON).content(sinComuna))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.comuna").exists());
     }
 
     @Test

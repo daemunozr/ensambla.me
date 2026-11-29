@@ -69,8 +69,7 @@ describe("Registro", () => {
 			await userEvent.type(campo("Apellidos"), "Pinto Diaz");
 			await userEvent.type(campo("Correo"), correo);
 			await userEvent.type(campo("Contrasena"), "ana1234");
-			await userEvent.selectOptions(campo("Region"), "RM");
-			await userEvent.selectOptions(campo("Comuna"), "RM-01");
+			await userEvent.selectOptions(campo("Comuna"), "santiago");
 			await userEvent.type(campo("Direccion"), "Calle 123");
 		}
 
@@ -85,7 +84,7 @@ describe("Registro", () => {
 			expect(screen.getByRole("link", { name: "iniciar sesion" })).toHaveAttribute("href", "/login");
 		});
 
-		it("envia a POST /auth/registro la region deducida de la comuna, sin tipo de usuario ni sesion", async () => {
+		it("envia a POST /auth/registro la comuna, sin region, tipo de usuario ni sesion", async () => {
 			renderConProviders(<Registro />);
 			await llenar();
 
@@ -94,7 +93,8 @@ describe("Registro", () => {
 			await screen.findByRole("alert");
 			const llamada = llamadas.find((l) => l.ruta === "/auth/registro");
 			expect(llamada.metodo).toBe("POST");
-			expect(llamada.cuerpo).toMatchObject({ run: "111111111", region: "RM", comuna: "RM-01", fechaNacimiento: null });
+			expect(llamada.cuerpo).toMatchObject({ run: "111111111", comuna: "santiago", fechaNacimiento: null });
+			expect(llamada.cuerpo).not.toHaveProperty("region");
 			expect(llamada.cuerpo).not.toHaveProperty("tipoUsuario");
 			expect(llamada.autorizacion).toBeNull();
 		});

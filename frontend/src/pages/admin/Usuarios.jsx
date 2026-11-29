@@ -6,7 +6,7 @@ import EstadoVacio from "../../components/EstadoVacio.jsx";
 import ModalConfirmacion from "../../components/ModalConfirmacion.jsx";
 import { useDatos } from "../../context/datos.js";
 import { useSesion } from "../../context/sesion.js";
-import { nombreComuna, nombreRegionDeComuna, nombreRol } from "../../data/datos.js";
+import { nombreComuna, nombreRol } from "../../data/datos.js";
 import { useEliminacion } from "../../hooks/useEliminacion.js";
 import { useTitulo } from "../../hooks/useTitulo.js";
 import { coincide } from "../../logic/busqueda.js";
@@ -89,9 +89,7 @@ export default function Usuarios() {
 										</td>
 										<td>{usuario.correo}</td>
 										<td>{nombreRol(usuario.tipoUsuario)}</td>
-										<td>
-											{nombreComuna(usuario.comuna)}, {nombreRegionDeComuna(usuario.comuna)}
-										</td>
+										<td>{nombreComuna(usuario.comuna)}</td>
 										<td className="text-end text-nowrap">
 											<Link
 												className="btn btn-sm btn-outline-secondary"

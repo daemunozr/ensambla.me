@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,8 +12,10 @@ import static org.mockito.Mockito.when;
 import cl.duoc.ensamblame.dto.request.PerfilRequest;
 import cl.duoc.ensamblame.dto.request.UsuarioRequest;
 import cl.duoc.ensamblame.dto.response.UsuarioResponse;
+import cl.duoc.ensamblame.exception.RecursoNoEncontradoException;
 import cl.duoc.ensamblame.exception.ReglaNegocioException;
 import cl.duoc.ensamblame.exception.SolicitudInvalidaException;
+import cl.duoc.ensamblame.model.Comuna;
 import cl.duoc.ensamblame.model.TipoUsuario;
 import cl.duoc.ensamblame.model.Usuario;
 import cl.duoc.ensamblame.repository.BoletaRepository;
@@ -39,14 +42,21 @@ class UsuarioServiceTest {
     @Mock
     private BoletaRepository boletaRepository;
 
+    @Mock
+    private ComunaService comunaService;
+
     private UsuarioService servicio;
 
     // RUN del administrador que tiene la sesion en las pruebas de edicion y borrado.
     private static final String ADMIN = "190110222";
 
+    private static final Comuna NUNOA = new Comuna("nunoa", "Nunoa");
+
     @BeforeEach
     void preparar() {
-        servicio = new UsuarioService(usuarioRepository, passwordEncoder, boletaRepository);
+        servicio = new UsuarioService(usuarioRepository, passwordEncoder, boletaRepository, comunaService);
+        // Tolerante: las pruebas que fallan antes de guardar no llegan a resolver la comuna.
+        lenient().when(comunaService.buscar("nunoa")).thenReturn(NUNOA);
     }
 
     private UsuarioRequest request(String run, String correo) {
@@ -54,7 +64,11 @@ class UsuarioServiceTest {
     }
 
     private UsuarioRequest request(String run, String correo, String contrasena) {
-        return new UsuarioRequest(run, "Camila", "Soto Vera", correo, contrasena, null, "RM", "RM-04",
+        return request(run, correo, contrasena, "nunoa");
+    }
+
+    private UsuarioRequest request(String run, String correo, String contrasena, String comuna) {
+        return new UsuarioRequest(run, "Camila", "Soto Vera", correo, contrasena, null, comuna,
                 "Irarrazaval 2550, Nunoa", TipoUsuario.CLIENTE);
     }
 
@@ -258,7 +272,11 @@ class UsuarioServiceTest {
     }
 
     private PerfilRequest perfil(String correo, String actual, String nueva) {
-        return new PerfilRequest("Camila", "Soto", correo, null, "RM", "RM-04", "Av. Nueva 100", actual, nueva);
+        return perfil(correo, actual, nueva, "nunoa");
+    }
+
+    private PerfilRequest perfil(String correo, String actual, String nueva, String comuna) {
+        return new PerfilRequest("Camila", "Soto", correo, null, comuna, "Av. Nueva 100", actual, nueva);
     }
 
     @Test
@@ -327,5 +345,47 @@ class UsuarioServiceTest {
         servicio.actualizarPerfil("123456785", perfil("camila@gmail.com", "cliente123", "nueva1234"));
 
         assertEquals("hash-nuevo", u.getContrasena());
+    }
+
+    // --- Comuna ---
+
+    @Test
+    void laRespuestaTraeElCodigoDeLaComunaYNingunaRegion() {
+        when(usuarioRepository.existsById("123456785")).thenReturn(false);
+        when(usuarioRepository.findByCorreo("camila@gmail.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("cliente123")).thenReturn("hash-bcrypt");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(llamada -> llamada.getArgument(0));
+
+        UsuarioResponse respuesta = servicio.crear(request("123456785", "camila@gmail.com"));
+
+        assertEquals("nunoa", respuesta.comuna());
+        // La region no se modela: del despacho se encarga una empresa de logistica que ya la conoce.
+        boolean tieneRegion = Arrays.stream(UsuarioResponse.class.getRecordComponents())
+                .anyMatch(campo -> campo.getName().equals("region"));
+        assertFalse(tieneRegion);
+    }
+
+    @Test
+    void crearConUnaComunaInexistenteLanzaNoEncontradoYNoGuarda() {
+        when(usuarioRepository.existsById("123456785")).thenReturn(false);
+        when(usuarioRepository.findByCorreo("camila@gmail.com")).thenReturn(Optional.empty());
+        when(comunaService.buscar("xx")).thenThrow(new RecursoNoEncontradoException("No existe la comuna xx."));
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> servicio.crear(request("123456785", "camila@gmail.com", "cliente123", "xx")));
+
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void actualizarElPerfilConUnaComunaInexistenteLanzaNoEncontradoYNoGuarda() {
+        when(usuarioRepository.findById("123456785")).thenReturn(Optional.of(cuenta()));
+        when(usuarioRepository.findByCorreo("camila@gmail.com")).thenReturn(Optional.empty());
+        when(comunaService.buscar("xx")).thenThrow(new RecursoNoEncontradoException("No existe la comuna xx."));
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> servicio.actualizarPerfil("123456785", perfil("camila@gmail.com", null, null, "xx")));
+
+        verify(usuarioRepository, never()).save(any());
     }
 }

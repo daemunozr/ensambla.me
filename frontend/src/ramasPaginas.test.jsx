@@ -104,8 +104,7 @@ describe("Checkout", () => {
 		await escribir(/^Nombre/, "Luisa");
 		await escribir(/^Apellidos/, "Pino Rojas");
 		await escribir(/^Correo/, "luisa@gmail.com");
-		await userEvent.selectOptions(screen.getByLabelText(/Region/), "RM");
-		await userEvent.selectOptions(screen.getByLabelText(/Comuna/), "RM-04");
+		await userEvent.selectOptions(screen.getByLabelText(/Comuna/), "nunoa");
 		await escribir(/^Direccion/, "Calle 123");
 	}
 
@@ -115,7 +114,7 @@ describe("Checkout", () => {
 		montar(null, {
 			pathname: "/checkout",
 			state: {
-				datos: { nombre: "Luisa", apellidos: "Pino", correo: "luisa@gmail.com", region: "RM", comuna: "RM-04", direccion: "Calle 1", entrega: "RETIRO" },
+				datos: { nombre: "Luisa", apellidos: "Pino", correo: "luisa@gmail.com", comuna: "nunoa", direccion: "Calle 1", entrega: "RETIRO" },
 			},
 		});
 
@@ -123,14 +122,14 @@ describe("Checkout", () => {
 		expect(screen.getByLabelText(/Retiro en tienda/)).toBeChecked();
 	});
 
-	it("una cuenta con una comuna que ya no existe parte sin region", async () => {
+	it("una cuenta con una comuna que ya no existe parte sin comuna escogida", async () => {
 		guardarCarrito([{ linea: 1, producto: "PER-MOUSE-RGB", cantidad: 1, armado: null }]);
 		const sesion = sesionDe(usuario(CAMILA));
-		guardar("usuarios", conCambios(usuarios(), "run", CAMILA, { comuna: "XX-99" }));
+		guardar("usuarios", conCambios(usuarios(), "run", CAMILA, { comuna: "no-existe" }));
 
 		montar(sesion);
 
-		expect(await screen.findByLabelText(/Region/)).toHaveValue("");
+		expect(await screen.findByLabelText(/Comuna/)).toHaveValue("");
 	});
 
 	it("un invitado confirma un pedido sin costo y la orden queda sin cliente ni pago", async () => {
@@ -178,13 +177,13 @@ describe("Perfil con una cuenta incompleta", () => {
 		expect(baseDeDatos().usuarios.find((u) => u.run === CAMILA).fechaNacimiento).toBe("");
 	});
 
-	it("una comuna que ya no existe deja la region sin escoger", async () => {
+	it("una comuna que ya no existe deja la comuna sin escoger", async () => {
 		const sesion = sesionDe(usuario(CAMILA));
-		guardar("usuarios", conCambios(usuarios(), "run", CAMILA, { comuna: "XX-99" }));
+		guardar("usuarios", conCambios(usuarios(), "run", CAMILA, { comuna: "no-existe" }));
 
 		renderConProviders(<Perfil />, { sesion });
 
-		expect(await screen.findByLabelText(/Region/)).toHaveValue("");
+		expect(await screen.findByLabelText(/Comuna/)).toHaveValue("");
 	});
 
 	it("si la cuenta no se puede actualizar al cambiar la contrasena, muestra el motivo", async () => {
@@ -253,11 +252,11 @@ describe("panel de administracion con registros incompletos", () => {
 	});
 
 	it("editar un usuario sin fecha de nacimiento ni comuna conocida deja ambos vacios", () => {
-		guardar("usuarios", usuarios().map((u) => (u.run === CAMILA ? { ...sinCampos(u, "fechaNacimiento"), comuna: "XX-99" } : u)));
+		guardar("usuarios", usuarios().map((u) => (u.run === CAMILA ? { ...sinCampos(u, "fechaNacimiento"), comuna: "no-existe" } : u)));
 
 		enPanel(<FormularioUsuario />, `/admin/usuarios/${CAMILA}/editar`, "/admin/usuarios/:run/editar");
 
 		expect(screen.getByLabelText(/^Fecha de nacimiento/)).toHaveValue("");
-		expect(screen.getByLabelText(/Region/)).toHaveValue("");
+		expect(screen.getByLabelText(/Comuna/)).toHaveValue("");
 	});
 });

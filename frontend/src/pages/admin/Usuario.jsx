@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router";
 import EstadoVacio from "../../components/EstadoVacio.jsx";
 import TablaOrdenes from "../../components/TablaOrdenes.jsx";
 import { useDatos } from "../../context/datos.js";
-import { nombreComuna, nombreRegionDeComuna, nombreRol, totalOrden } from "../../data/datos.js";
+import { nombreComuna, nombreRol, totalOrden } from "../../data/datos.js";
 import { useTitulo } from "../../hooks/useTitulo.js";
 import { fecha, precio } from "../../utils/formato.js";
 
@@ -66,7 +66,7 @@ export default function Usuario() {
 					<dd className="col-7 col-md-9">{fecha(usuario.fechaNacimiento) || "—"}</dd>
 					<dt className="col-5 col-md-3">Direccion</dt>
 					<dd className="col-7 col-md-9">
-						{usuario.direccion}, {nombreComuna(usuario.comuna)}, {nombreRegionDeComuna(usuario.comuna)}
+						{usuario.direccion}, {nombreComuna(usuario.comuna)}
 					</dd>
 				</dl>
 			</section>

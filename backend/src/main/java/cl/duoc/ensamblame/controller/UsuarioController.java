@@ -57,6 +57,7 @@ public class UsuarioController {
             description = "Cualquier rol con sesion. Cambia los datos de la cuenta del token, nunca el RUN ni el rol. Para cambiar la contrasena se envian `contrasenaActual` y `contrasenaNueva`. El token sigue siendo valido aunque cambie el correo.")
     @ApiResponse(responseCode = "200", description = "Cuenta actualizada")
     @ApiResponse(responseCode = "400", description = "Datos invalidos o contrasena actual incorrecta")
+    @ApiResponse(responseCode = "404", description = "No existe la comuna")
     @ApiResponse(responseCode = "409", description = "El correo ya lo usa otra cuenta")
     @PutMapping("/me")
     public ResponseEntity<UsuarioResponse> actualizarPerfil(@AuthenticationPrincipal UsuarioAutenticado actual,
@@ -77,6 +78,7 @@ public class UsuarioController {
             description = "Requiere rol ADMIN. A diferencia del registro publico, aqui se elige el rol. La contrasena es obligatoria.")
     @ApiResponse(responseCode = "201", description = "Usuario creado")
     @ApiResponse(responseCode = "400", description = "Datos invalidos")
+    @ApiResponse(responseCode = "404", description = "No existe la comuna")
     @ApiResponse(responseCode = "409", description = "El RUN o el correo ya existen")
     @PostMapping
     public ResponseEntity<UsuarioResponse> crear(@Valid @RequestBody UsuarioRequest request) {
@@ -87,7 +89,7 @@ public class UsuarioController {
             description = "Requiere rol ADMIN. El RUN no cambia: manda el de la ruta. La contrasena es opcional: si no viene, se conserva la actual. Nadie puede cambiar el rol de su propia cuenta.")
     @ApiResponse(responseCode = "200", description = "Usuario actualizado")
     @ApiResponse(responseCode = "400", description = "Datos invalidos")
-    @ApiResponse(responseCode = "404", description = "No existe el usuario")
+    @ApiResponse(responseCode = "404", description = "No existe el usuario o la comuna")
     @ApiResponse(responseCode = "409", description = "El correo ya lo usa otra cuenta, o se intenta cambiar el rol de la propia cuenta")
     @PutMapping("/{run}")
     public ResponseEntity<UsuarioResponse> actualizar(@PathVariable String run,

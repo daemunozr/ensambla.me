@@ -50,7 +50,7 @@ class BoletaControllerTest {
 
     private static final String JSON_VALIDO = """
             {"nombre": "Camila Soto Vera", "correo": "camila@gmail.com", "direccion": "Irarrazaval 2550",
-             "comuna": "RM-04", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242",
+             "comuna": "nunoa", "entrega": "DOMICILIO", "medioPago": "Tarjeta terminada en 4242",
              "lineas": [{"sku": "PER-KB-MECH", "cantidad": 1}]}
             """;
 
@@ -77,7 +77,7 @@ class BoletaControllerTest {
         DetalleBoletaResponse detalle = new DetalleBoletaResponse("PER-KB-MECH", "Teclado mecanico", 1,
                 new BigDecimal("34990.00"), new BigDecimal("34990.00"));
         return new BoletaResponse("ORD-2026-0004", null, LocalDate.of(2026, 11, 7), "Camila Soto Vera",
-                "camila@gmail.com", "Irarrazaval 2550", "RM-04", TipoEntrega.DOMICILIO,
+                "camila@gmail.com", "Irarrazaval 2550", "nunoa", TipoEntrega.DOMICILIO,
                 "Tarjeta terminada en 4242", List.of(detalle), new BigDecimal("34990.00"),
                 new BigDecimal("4990.00"), new BigDecimal("39980.00"), new BigDecimal("33597.00"),
                 new BigDecimal("6383.00"));
@@ -108,7 +108,7 @@ class BoletaControllerTest {
     void crearSinLineasNiEntregaResponde400ConElMensajeDeCadaCampo() throws Exception {
         String invalido = """
                 {"nombre": "Camila", "correo": "camila@gmail.com", "direccion": "Irarrazaval 2550",
-                 "comuna": "RM-04", "medioPago": "Tarjeta", "lineas": []}
+                 "comuna": "nunoa", "medioPago": "Tarjeta", "lineas": []}
                 """;
 
         mockMvc.perform(post("/api/v1/boletas").contentType(MediaType.APPLICATION_JSON).content(invalido))

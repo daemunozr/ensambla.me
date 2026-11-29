@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,6 +16,7 @@ import cl.duoc.ensamblame.dto.response.BoletaResponse;
 import cl.duoc.ensamblame.exception.RecursoNoEncontradoException;
 import cl.duoc.ensamblame.exception.ReglaNegocioException;
 import cl.duoc.ensamblame.model.Boleta;
+import cl.duoc.ensamblame.model.Comuna;
 import cl.duoc.ensamblame.model.Producto;
 import cl.duoc.ensamblame.model.TipoEntrega;
 import cl.duoc.ensamblame.model.Usuario;
@@ -44,13 +46,18 @@ class BoletaServiceTest {
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    @Mock
+    private ComunaService comunaService;
+
     private BoletaService servicio;
 
     private final int ano = LocalDate.now().getYear();
 
     @BeforeEach
     void preparar() {
-        servicio = new BoletaService(boletaRepository, productoRepository, usuarioRepository);
+        servicio = new BoletaService(boletaRepository, productoRepository, usuarioRepository, comunaService);
+        // Tolerante: las pruebas de lectura no resuelven ninguna comuna.
+        lenient().when(comunaService.buscar("nunoa")).thenReturn(new Comuna("nunoa", "Nunoa"));
     }
 
     private Producto producto(String sku, String nombre, String precio, Integer descuento, int stock) {
@@ -65,8 +72,12 @@ class BoletaServiceTest {
 
     // Registra una compra de la cuenta "usuario" (el RUN que vendria en el token; null = invitado).
     private BoletaResponse crear(String usuario, TipoEntrega entrega, LineaBoletaRequest... lineas) {
+        return crearEn("nunoa", usuario, entrega, lineas);
+    }
+
+    private BoletaResponse crearEn(String comuna, String usuario, TipoEntrega entrega, LineaBoletaRequest... lineas) {
         BoletaRequest request = new BoletaRequest("Camila Soto Vera", "Camila@Gmail.com", "Irarrazaval 2550, Nunoa",
-                "RM-04", entrega, "Tarjeta terminada en 4242", List.of(lineas));
+                comuna, entrega, "Tarjeta terminada en 4242", List.of(lineas));
         return servicio.crear(request, usuario);
     }
 
@@ -79,6 +90,28 @@ class BoletaServiceTest {
         when(productoRepository.bloquearPorSku(any())).thenReturn(List.of(productos));
         when(boletaRepository.findFirstByNumeroStartingWithOrderByNumeroDesc(any())).thenReturn(Optional.empty());
         when(boletaRepository.save(any(Boleta.class))).thenAnswer(llamada -> llamada.getArgument(0));
+    }
+
+    @Test
+    void laBoletaGuardaLaComunaDeDespachoPorSuCodigo() {
+        prepararCompra(producto("PER-KB-MECH", "Teclado mecanico", "34990", null, 25));
+
+        BoletaResponse respuesta = crear(null, TipoEntrega.DOMICILIO, linea("PER-KB-MECH", 1));
+
+        assertEquals("nunoa", respuesta.comuna());
+    }
+
+    @Test
+    void unaComunaInexistenteLanzaNoEncontradoSinTocarElStockNiGuardar() {
+        Producto teclado = producto("PER-KB-MECH", "Teclado mecanico", "34990", null, 25);
+        when(comunaService.buscar("xx")).thenThrow(new RecursoNoEncontradoException("No existe la comuna xx."));
+
+        assertThrows(RecursoNoEncontradoException.class,
+                () -> crearEn("xx", null, TipoEntrega.DOMICILIO, linea("PER-KB-MECH", 1)));
+
+        assertEquals(25, teclado.getStock());
+        verify(productoRepository, never()).bloquearPorSku(any());
+        verify(boletaRepository, never()).save(any());
     }
 
     @Test
@@ -260,6 +293,7 @@ class BoletaServiceTest {
         Boleta boleta = new Boleta();
         boleta.setNumero("ORD-2026-0001");
         boleta.setFecha(LocalDate.of(2026, 10, 5));
+        boleta.setComuna(new Comuna("nunoa", "Nunoa"));
         boleta.setCostoEnvio(BigDecimal.ZERO);
         if (run != null) {
             Usuario usuario = new Usuario();

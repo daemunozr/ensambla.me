@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ZonaAviso } from "../../components/Alerta.jsx";
 import Campo from "../../components/Campo.jsx";
 import CampoCorreo from "../../components/CampoCorreo.jsx";
-import SelectRegionComuna from "../../components/SelectRegionComuna.jsx";
+import SelectComuna from "../../components/SelectComuna.jsx";
 import { useDatos } from "../../context/datos.js";
 import { useSesion } from "../../context/sesion.js";
-import { comuna, roles, usuario as buscarUsuario } from "../../data/datos.js";
+import { roles, usuario as buscarUsuario } from "../../data/datos.js";
 import { useFormulario } from "../../hooks/useFormulario.js";
 import { useTitulo } from "../../hooks/useTitulo.js";
 import { reglas } from "../../utils/validaciones.js";
@@ -19,7 +19,6 @@ const VACIO = {
 	contrasena: "",
 	tipoUsuario: "",
 	fechaNacimiento: "",
-	region: "",
 	comuna: "",
 	direccion: "",
 };
@@ -32,7 +31,6 @@ const DEFINICION = {
 	correo: [reglas.requerido(), reglas.maximo(100), reglas.correo()],
 	contrasena: [reglas.requerido(), reglas.contrasena()],
 	tipoUsuario: [reglas.seleccion("Selecciona el tipo de usuario.")],
-	region: [reglas.seleccion("Selecciona la region.")],
 	comuna: [reglas.seleccion("Selecciona la comuna.")],
 	direccion: [reglas.requerido(), reglas.maximo(300)],
 };
@@ -40,14 +38,13 @@ const DEFINICION = {
 // Al editar, la contrasena es opcional: vacia conserva la actual.
 const DEFINICION_EDICION = { ...DEFINICION, contrasena: [reglas.contrasena()] };
 
-/** Valores del formulario a partir de un usuario existente; la region sale de su comuna. */
+/** Valores del formulario a partir de un usuario existente. */
 const valoresDe = (existente) => ({
 	...VACIO,
 	...existente,
 	// La API nunca entrega la contrasena: el campo parte vacio y, si queda asi, no se cambia.
 	contrasena: "",
 	fechaNacimiento: existente.fechaNacimiento ?? "",
-	region: comuna(existente.comuna)?.region ?? "",
 });
 
 function Formulario({ run }) {
@@ -191,9 +188,9 @@ function Formulario({ run }) {
 							sugerencia="Campo opcional."
 							{...registrar("fechaNacimiento")}
 						/>
-						<SelectRegionComuna formulario={formulario} prefijo="usuario" />
+						<SelectComuna formulario={formulario} prefijo="usuario" />
 						<Campo
-							className="col-12 col-md-8"
+							className="col-12"
 							id="usuario-direccion"
 							etiqueta="Direccion"
 							obligatorio

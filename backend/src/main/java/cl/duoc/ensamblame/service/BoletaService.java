@@ -7,6 +7,7 @@ import cl.duoc.ensamblame.dto.response.DetalleBoletaResponse;
 import cl.duoc.ensamblame.exception.RecursoNoEncontradoException;
 import cl.duoc.ensamblame.exception.ReglaNegocioException;
 import cl.duoc.ensamblame.model.Boleta;
+import cl.duoc.ensamblame.model.Comuna;
 import cl.duoc.ensamblame.model.DetalleBoleta;
 import cl.duoc.ensamblame.model.Producto;
 import cl.duoc.ensamblame.model.Usuario;
@@ -35,12 +36,14 @@ public class BoletaService {
     private final BoletaRepository boletaRepository;
     private final ProductoRepository productoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final ComunaService comunaService;
 
     public BoletaService(BoletaRepository boletaRepository, ProductoRepository productoRepository,
-            UsuarioRepository usuarioRepository) {
+            UsuarioRepository usuarioRepository, ComunaService comunaService) {
         this.boletaRepository = boletaRepository;
         this.productoRepository = productoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.comunaService = comunaService;
     }
 
     /** Sin "usuario" devuelve todas; con el RUN de una cuenta, solo las suyas. De la mas reciente a la mas antigua. */
@@ -75,6 +78,8 @@ public class BoletaService {
     @Transactional
     public BoletaResponse crear(BoletaRequest request, String runUsuario) {
         Usuario usuario = buscarUsuario(runUsuario);
+        // La comuna se resuelve antes de bloquear los productos: un codigo inexistente responde 404 sin tocar el stock.
+        Comuna comuna = comunaService.buscar(request.comuna());
         Map<String, Integer> cantidades = consolidar(request.lineas());
         Map<String, Producto> productos = bloquearProductos(cantidades);
         validarStock(cantidades, productos);
@@ -87,7 +92,7 @@ public class BoletaService {
         boleta.setNombre(request.nombre());
         boleta.setCorreo(request.correo().toLowerCase());
         boleta.setDireccion(request.direccion());
-        boleta.setComuna(request.comuna());
+        boleta.setComuna(comuna);
         boleta.setEntrega(request.entrega());
         boleta.setMedioPago(request.medioPago());
 
@@ -178,7 +183,7 @@ public class BoletaService {
         // Los precios incluyen IVA: el neto es el total dividido por 1,19 y el IVA, lo que sobra.
         BigDecimal neto = pesos(total.divide(FACTOR_IVA, 0, RoundingMode.HALF_UP));
         return new BoletaResponse(b.getNumero(), b.getUsuario() == null ? null : b.getUsuario().getRun(),
-                b.getFecha(), b.getNombre(), b.getCorreo(), b.getDireccion(), b.getComuna(), b.getEntrega(),
+                b.getFecha(), b.getNombre(), b.getCorreo(), b.getDireccion(), b.getComuna().getCodigo(), b.getEntrega(),
                 b.getMedioPago(), detalles, subtotal, b.getCostoEnvio(), total, neto, total.subtract(neto));
     }
 }

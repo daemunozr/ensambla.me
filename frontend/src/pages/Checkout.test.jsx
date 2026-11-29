@@ -88,7 +88,7 @@ describe("Checkout", () => {
 			await userEvent.click(screen.getByRole("button", { name: /^Pagar/ }));
 
 			expect(screen.getAllByText("Este campo es obligatorio.").length).toBeGreaterThanOrEqual(6);
-			expect(screen.getByText("Selecciona tu region.")).toBeInTheDocument();
+			expect(screen.getByText("Selecciona tu comuna.")).toBeInTheDocument();
 			expect(ordenes()).toHaveLength(antes);
 		});
 
@@ -121,8 +121,7 @@ describe("Checkout", () => {
 			await userEvent.type(screen.getByLabelText(/^Nombre/), "Pedro");
 			await userEvent.type(screen.getByLabelText(/^Apellidos/), "Rojas");
 			await userEvent.type(screen.getByLabelText(/^Correo/), "pedro@gmail.com");
-			await userEvent.selectOptions(screen.getByLabelText(/^Region/), "RM");
-			await userEvent.selectOptions(screen.getByLabelText(/^Comuna/), "RM-01");
+			await userEvent.selectOptions(screen.getByLabelText(/^Comuna/), "santiago");
 			await userEvent.type(screen.getByLabelText(/^Direccion/), "Calle 1");
 			await pagarCon("4242424242424242");
 
@@ -148,7 +147,7 @@ describe("Checkout", () => {
 			expect(screen.getByLabelText(/^Apellidos/)).toHaveValue("Soto Vera");
 			expect(screen.getByLabelText(/^Correo/)).toHaveValue("camila@gmail.com");
 			expect(screen.getByLabelText(/^Direccion/)).toHaveValue("Irarrazaval 2550, Nunoa");
-			expect(screen.getByLabelText(/Comuna/)).toHaveValue("RM-04");
+			expect(screen.getByLabelText(/Comuna/)).toHaveValue("nunoa");
 			expect(screen.queryByRole("link", { name: "inicia sesion" })).not.toBeInTheDocument();
 			expect(llamadas.some((l) => l.metodo === "GET" && l.ruta === "/usuarios/me")).toBe(true);
 		});
@@ -189,7 +188,7 @@ describe("Checkout", () => {
 				nombre: "Camila Soto Vera",
 				correo: "camila@gmail.com",
 				direccion: "Irarrazaval 2550, Nunoa",
-				comuna: "RM-04",
+				comuna: "nunoa",
 				entrega: "DOMICILIO",
 				medioPago: "Tarjeta terminada en 4242",
 				lineas: [{ sku: "PER-MOUSE-RGB", cantidad: 1 }],

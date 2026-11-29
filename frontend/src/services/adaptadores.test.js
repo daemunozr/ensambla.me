@@ -50,15 +50,16 @@ describe("categorias", () => {
 describe("usuarios", () => {
 	const camila = {
 		run: "123456785", nombre: "Camila", apellidos: "Soto", correo: "camila@gmail.com", contrasena: "cliente123",
-		fechaNacimiento: "", comuna: "RM-04", direccion: "Calle 1", tipoUsuario: "CLIENTE",
+		fechaNacimiento: "", comuna: "nunoa", direccion: "Calle 1", tipoUsuario: "CLIENTE",
 	};
 
 	it("de la API: una fecha ausente queda vacia", () => {
 		expect(usuarioDeApi({ ...camila, fechaNacimiento: null }).fechaNacimiento).toBe("");
 	});
 
-	it("hacia la API: deduce la region de la comuna y manda null sin fecha", () => {
-		expect(usuarioParaApi(camila)).toMatchObject({ region: "RM", comuna: "RM-04", fechaNacimiento: null, tipoUsuario: "CLIENTE" });
+	it("hacia la API: manda la comuna y null sin fecha, y ninguna region", () => {
+		expect(usuarioParaApi(camila)).toMatchObject({ comuna: "nunoa", fechaNacimiento: null, tipoUsuario: "CLIENTE" });
+		expect(usuarioParaApi(camila)).not.toHaveProperty("region");
 	});
 
 	it("hacia la API: una contrasena vacia va como null, para que la API conserve la actual", () => {
@@ -66,8 +67,12 @@ describe("usuarios", () => {
 		expect(usuarioParaApi({ ...camila, contrasena: "nueva123" }).contrasena).toBe("nueva123");
 	});
 
-	it("hacia la API: una comuna desconocida deja la region vacia", () => {
-		expect(usuarioParaApi({ ...camila, comuna: "XX-99" }).region).toBe("");
+	it("hacia la API: ni el registro ni el perfil llevan region, aunque el usuario traiga una", () => {
+		const conRegion = { ...camila, region: "RM" };
+
+		expect(usuarioParaApi(conRegion)).not.toHaveProperty("region");
+		expect(registroParaApi(conRegion)).not.toHaveProperty("region");
+		expect(perfilParaApi(conRegion)).not.toHaveProperty("region");
 	});
 
 	it("el registro no lleva tipo de usuario: el servidor siempre crea un Cliente", () => {
@@ -78,8 +83,8 @@ describe("usuarios", () => {
 		const cuerpo = perfilParaApi({ ...camila, contrasenaActual: "", contrasenaNueva: "" });
 
 		expect(cuerpo).toEqual({
-			nombre: "Camila", apellidos: "Soto", correo: "camila@gmail.com", fechaNacimiento: null, region: "RM",
-			comuna: "RM-04", direccion: "Calle 1", contrasenaActual: null, contrasenaNueva: null,
+			nombre: "Camila", apellidos: "Soto", correo: "camila@gmail.com", fechaNacimiento: null,
+			comuna: "nunoa", direccion: "Calle 1", contrasenaActual: null, contrasenaNueva: null,
 		});
 	});
 
@@ -100,7 +105,7 @@ describe("usuarios", () => {
 describe("boletas", () => {
 	const boleta = {
 		numero: "ORD-2026-0001", usuario: null, fecha: "2026-05-01", nombre: "Pedro", correo: "p@gmail.com", direccion: "Calle 1",
-		comuna: "RM-01", entrega: "RETIRO", medioPago: "Sin pago",
+		comuna: "santiago", entrega: "RETIRO", medioPago: "Sin pago",
 		detalles: [{ sku: "A", nombreProducto: "Uno", cantidad: 2, precioUnitario: "1500.00", subtotal: "3000.00" }],
 		subtotal: "3000.00", costoEnvio: "0.00", total: "3000.00", neto: "2521.00", iva: "479.00",
 	};
@@ -110,7 +115,7 @@ describe("boletas", () => {
 
 		expect(orden).toEqual({
 			numero: "ORD-2026-0001", cliente: "", fecha: "2026-05-01", nombre: "Pedro", correo: "p@gmail.com",
-			direccion: "Calle 1", comuna: "RM-01", entrega: "RETIRO", costoEnvio: 0, medioPago: "Sin pago",
+			direccion: "Calle 1", comuna: "santiago", entrega: "RETIRO", costoEnvio: 0, medioPago: "Sin pago",
 		});
 		expect(items).toEqual([{ orden: "ORD-2026-0001", producto: "A", cantidad: 2, precioUnitario: 1500 }]);
 	});
@@ -121,7 +126,7 @@ describe("boletas", () => {
 
 	it("hacia la API: suma las lineas con el mismo SKU y no manda precios, envio ni cliente", () => {
 		const cuerpo = boletaParaApi({
-			comprador: { nombre: "Pedro", correo: "p@gmail.com", direccion: "Calle 1", comuna: "RM-01" },
+			comprador: { nombre: "Pedro", correo: "p@gmail.com", direccion: "Calle 1", comuna: "santiago" },
 			entrega: "RETIRO",
 			medioPago: "Sin pago",
 			lineas: [
@@ -132,14 +137,14 @@ describe("boletas", () => {
 		});
 
 		expect(cuerpo).toEqual({
-			nombre: "Pedro", correo: "p@gmail.com", direccion: "Calle 1", comuna: "RM-01", entrega: "RETIRO", medioPago: "Sin pago",
+			nombre: "Pedro", correo: "p@gmail.com", direccion: "Calle 1", comuna: "santiago", entrega: "RETIRO", medioPago: "Sin pago",
 			lineas: [{ sku: "A", cantidad: 3 }, { sku: "B", cantidad: 2 }],
 		});
 	});
 
 	it("hacia la API: el correo del comprador va en minusculas", () => {
 		const cuerpo = boletaParaApi({
-			comprador: { nombre: "Pedro", correo: "Pedro@Gmail.com", direccion: "Calle 1", comuna: "RM-01" },
+			comprador: { nombre: "Pedro", correo: "Pedro@Gmail.com", direccion: "Calle 1", comuna: "santiago" },
 			entrega: "RETIRO",
 			medioPago: "Sin pago",
 			lineas: [{ linea: 1, producto: "A", cantidad: 1, armado: null }],

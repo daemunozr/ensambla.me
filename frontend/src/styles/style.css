@@ -220,8 +220,15 @@ img {
 }
 
 .navbar-principal .navbar-brand {
+	flex-shrink: 0; /* comprimido, su texto se montaria sobre el primer enlace */
 	font-weight: 700;
 	letter-spacing: -0.01em;
+}
+
+/* Sin esto no pueden medir menos que su contenido y el buscador no llega a ceder espacio. */
+.navbar-principal .navbar-collapse,
+.navbar-principal form[role="search"] {
+	min-width: 0;
 }
 
 .navbar-principal .navbar-brand .punto {
@@ -253,8 +260,9 @@ img {
 	white-space: nowrap;
 }
 
+/* Es lo unico del menu que se encoge si falta espacio; asi el boton Buscar nunca queda afuera. */
 .campo-busqueda {
-	flex-shrink: 0;
+	min-width: 6rem;
 	width: 9rem;
 }
 
@@ -805,6 +813,13 @@ img {
 @media (max-width: 1199.98px) {
 	.campo-busqueda {
 		width: 100%;
+	}
+}
+
+/* Con el contenedor de 1140 px los ocho enlaces, la busqueda y el carrito no caben con el relleno normal. */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+	.navbar-principal {
+		--bs-navbar-nav-link-padding-x: 0.3rem;
 	}
 }
 

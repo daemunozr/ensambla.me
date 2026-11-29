@@ -35,8 +35,8 @@ public record BoletaRequest(
         String direccion,
 
         @NotBlank(message = "La comuna es obligatoria.")
-        @Size(max = 10, message = "La comuna es un codigo de hasta 10 caracteres, como RM-02.")
-        @Schema(description = "Codigo de la comuna", example = "RM-04")
+        @Size(max = 40, message = "La comuna es un codigo de hasta 40 caracteres, como nunoa.")
+        @Schema(description = "Codigo de una comuna de GET /comunas", example = "nunoa")
         String comuna,
 
         @NotNull(message = "La entrega es obligatoria (DOMICILIO o RETIRO).")

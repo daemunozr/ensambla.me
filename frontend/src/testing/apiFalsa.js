@@ -1,7 +1,7 @@
 /*
  * API falsa para las pruebas: reemplaza fetch por un servidor en memoria con
  * los mismos endpoints, permisos, errores y reglas de negocio que el backend
- * (/api/v1), sembrado con data/semillas.js. Asi las pruebas de la interfaz
+ * (/api/v1), sembrado con data/semillas.js (incluidas las 78 comunas de GET /comunas). Asi las pruebas de la interfaz
  * recorren el camino real (servicios, adaptadores y cliente HTTP) sin red.
  *
  * Tokens: el de acceso es "ROL:RUN" y el de renovacion "REFRESH|ROL:RUN".
@@ -22,7 +22,6 @@ let accesosVencidos;
 export const llamadas = [];
 
 const clonar = (valor) => structuredClone(valor);
-const regionDe = (codigo) => semillas.comunas.find((c) => c.codigo === codigo)?.region ?? "";
 
 /* ------------------------------------------------------------- Forma de la API */
 const productoApi = (p) => ({
@@ -35,7 +34,7 @@ const productoApi = (p) => ({
 
 const usuarioApi = (u) => {
 	const { contrasena: _contrasena, ...resto } = u;
-	return { ...resto, fechaNacimiento: u.fechaNacimiento || null, region: regionDe(u.comuna) };
+	return { ...resto, fechaNacimiento: u.fechaNacimiento || null };
 };
 
 function boletaApi(orden) {
@@ -73,6 +72,7 @@ function boletaApi(orden) {
 /* ---------------------------------------------------------------- Estado */
 export function reiniciarApiFalsa() {
 	bd = clonar({
+		comunas: semillas.comunas,
 		productos: semillas.productos,
 		categorias: semillas.categorias,
 		usuarios: semillas.usuarios,
@@ -87,6 +87,7 @@ export function reiniciarApiFalsa() {
 export function sembrarCopia() {
 	const boletas = bd.ordenes.map((o) => boletaDeApi(boletaApi(o)));
 	reemplazarCopia({
+		comunas: clonar(bd.comunas),
 		productos: bd.productos.map((p) => productoDeApi(productoApi(p))),
 		categorias: clonar(bd.categorias),
 		usuarios: bd.usuarios.map((u) => usuarioDeApi(usuarioApi(u))),
@@ -142,6 +143,10 @@ function quien(cabeceras) {
 	return rol && run ? { rol, run } : { invalido: true };
 }
 
+// Como el backend: un codigo de comuna que no existe responde 404.
+const comunaInexistente = (codigo) =>
+	bd.comunas.some((c) => c.codigo === codigo) ? null : error(404, `No existe la comuna ${codigo}.`);
+
 const soloAdmin = (yo) => (yo.rol === "ADMIN" ? null : error(403, "No tienes permiso para esta accion."));
 
 const correoLibre = (correo, salvoRun) =>
@@ -163,6 +168,8 @@ function usuarioDesde(cuerpo, base = {}) {
 
 function comprar(cuerpo, yo) {
 	if (!cuerpo.lineas?.length) return error(400, "La compra debe tener al menos un producto.");
+	const sinComuna = comunaInexistente(cuerpo.comuna);
+	if (sinComuna) return sinComuna;
 	const fecha = fechaLocal();
 	const items = [];
 	for (const { sku, cantidad } of cuerpo.lineas) {
@@ -210,6 +217,8 @@ function atender(metodo, ruta, cuerpo, yo) {
 			const run = cuerpo.run.toUpperCase();
 			if (bd.usuarios.some((u) => u.run === run)) return error(409, `Ya existe un usuario con el RUN ${run}.`);
 			if (!correoLibre(cuerpo.correo)) return error(409, `Ya existe un usuario con el correo ${cuerpo.correo}.`);
+			const sinComuna = comunaInexistente(cuerpo.comuna);
+			if (sinComuna) return sinComuna;
 			const nuevo = usuarioDesde({ ...cuerpo, tipoUsuario: "CLIENTE" });
 			bd.usuarios.push(nuevo);
 			return respuesta(201, usuarioApi(nuevo));
@@ -226,6 +235,9 @@ function atender(metodo, ruta, cuerpo, yo) {
 	}
 
 	if (yo.invalido) return error(401, "El token es invalido o esta vencido.");
+
+	// Publica y de solo lectura, como el backend (el registro la pide antes de iniciar sesion).
+	if (recurso === "comunas" && metodo === "GET" && !id) return respuesta(200, bd.comunas);
 
 	if (recurso === "productos" || recurso === "categorias") {
 		const lista = bd[recurso];
@@ -280,6 +292,8 @@ function atender(metodo, ruta, cuerpo, yo) {
 			if (metodo === "GET") return respuesta(200, usuarioApi(yoUsuario));
 			if (metodo === "PUT") {
 				if (!correoLibre(cuerpo.correo, yo.run)) return error(409, `Ya existe un usuario con el correo ${cuerpo.correo}.`);
+				const sinComuna = comunaInexistente(cuerpo.comuna);
+				if (sinComuna) return sinComuna;
 				let contrasena = yoUsuario.contrasena;
 				if (cuerpo.contrasenaNueva) {
 					if (cuerpo.contrasenaActual !== yoUsuario.contrasena) return error(400, "La contrasena actual no es correcta.");
@@ -305,6 +319,8 @@ function atender(metodo, ruta, cuerpo, yo) {
 			const run = cuerpo.run.toUpperCase();
 			if (bd.usuarios.some((u) => u.run === run)) return error(409, `Ya existe un usuario con el RUN ${run}.`);
 			if (!correoLibre(cuerpo.correo)) return error(409, `Ya existe un usuario con el correo ${cuerpo.correo}.`);
+			const sinComuna = comunaInexistente(cuerpo.comuna);
+			if (sinComuna) return sinComuna;
 			const nuevo = usuarioDesde(cuerpo);
 			bd.usuarios.push(nuevo);
 			return respuesta(201, usuarioApi(nuevo));
@@ -315,6 +331,8 @@ function atender(metodo, ruta, cuerpo, yo) {
 				return error(409, "No puedes cambiar el rol de tu propia cuenta.");
 			}
 			if (!correoLibre(cuerpo.correo, existente.run)) return error(409, `Ya existe un usuario con el correo ${cuerpo.correo}.`);
+			const sinComuna = comunaInexistente(cuerpo.comuna);
+			if (sinComuna) return sinComuna;
 			Object.assign(existente, usuarioDesde(cuerpo, existente));
 			return respuesta(200, usuarioApi(existente));
 		}
@@ -355,7 +373,7 @@ export function instalarApiFalsa() {
 }
 
 /**
- * Reemplaza una coleccion de la API falsa (productos, categorias, usuarios, ordenes o itemsOrden)
+ * Reemplaza una coleccion de la API falsa (comunas, productos, categorias, usuarios, ordenes o itemsOrden)
  * y vuelve a cargar la copia de la interfaz. Sirve para preparar el escenario de una prueba.
  */
 export function guardarDatos(clave, lista) {

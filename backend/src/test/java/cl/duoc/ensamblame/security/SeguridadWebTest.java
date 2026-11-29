@@ -14,6 +14,7 @@ import cl.duoc.ensamblame.config.SeguridadConfig;
 import cl.duoc.ensamblame.controller.AuthController;
 import cl.duoc.ensamblame.controller.BoletaController;
 import cl.duoc.ensamblame.controller.CategoriaController;
+import cl.duoc.ensamblame.controller.ComunaController;
 import cl.duoc.ensamblame.controller.ProductoController;
 import cl.duoc.ensamblame.controller.UsuarioController;
 import cl.duoc.ensamblame.model.TipoUsuario;
@@ -22,6 +23,7 @@ import cl.duoc.ensamblame.repository.UsuarioRepository;
 import cl.duoc.ensamblame.service.AuthService;
 import cl.duoc.ensamblame.service.BoletaService;
 import cl.duoc.ensamblame.service.CategoriaService;
+import cl.duoc.ensamblame.service.ComunaService;
 import cl.duoc.ensamblame.service.ProductoService;
 import cl.duoc.ensamblame.service.UsuarioService;
 import org.junit.jupiter.api.Test;
@@ -38,8 +40,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * (JwtService), pero sin base de datos: los servicios son mocks. Comprueba quien puede entrar a
  * cada ruta, no lo que hacen los controladores.
  */
-@WebMvcTest(controllers = {AuthController.class, CategoriaController.class, ProductoController.class,
-        UsuarioController.class, BoletaController.class})
+@WebMvcTest(controllers = {AuthController.class, CategoriaController.class, ComunaController.class,
+        ProductoController.class, UsuarioController.class, BoletaController.class})
 @Import({SeguridadConfig.class, CorsConfig.class, JwtService.class, UsuarioDetailsService.class,
         AuthEntryPoint.class, AccesoDenegadoHandler.class})
 @TestPropertySource(properties = {
@@ -62,6 +64,9 @@ class SeguridadWebTest {
     private CategoriaService categoriaService;
 
     @MockitoBean
+    private ComunaService comunaService;
+
+    @MockitoBean
     private ProductoService productoService;
 
     @MockitoBean
@@ -79,13 +84,13 @@ class SeguridadWebTest {
 
     private static final String BOLETA_JSON = """
             {"nombre": "Camila", "correo": "camila@gmail.com", "direccion": "Irarrazaval 2550",
-             "comuna": "RM-04", "entrega": "RETIRO", "medioPago": "Tarjeta",
+             "comuna": "nunoa", "entrega": "RETIRO", "medioPago": "Tarjeta",
              "lineas": [{"sku": "PER-KB-MECH", "cantidad": 1}]}
             """;
 
     private static final String PERFIL_JSON = """
-            {"nombre": "Camila", "apellidos": "Soto", "correo": "camila@gmail.com", "region": "RM",
-             "comuna": "RM-04", "direccion": "Irarrazaval 2550"}
+            {"nombre": "Camila", "apellidos": "Soto", "correo": "camila@gmail.com",
+             "comuna": "nunoa", "direccion": "Irarrazaval 2550"}
             """;
 
     // Cabecera "Authorization" con un token de acceso real para ese rol.
@@ -104,6 +109,15 @@ class SeguridadWebTest {
         mockMvc.perform(get("/api/v1/productos")).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/productos/CPU-R5-7600")).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/categorias")).andExpect(status().isOk());
+    }
+
+    @Test
+    void lasComunasSeVenSinSesionPeroNoSeModificanSinSesion() throws Exception {
+        // El registro necesita la lista antes de que exista una sesion.
+        mockMvc.perform(get("/api/v1/comunas")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/comunas").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/v1/comunas/nunoa")).andExpect(status().isUnauthorized());
     }
 
     @Test

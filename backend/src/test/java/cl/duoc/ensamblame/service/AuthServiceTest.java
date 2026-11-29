@@ -114,7 +114,7 @@ class AuthServiceTest {
     @Test
     void elRegistroPublicoSiempreCreaUnCliente() {
         RegistroRequest registro = new RegistroRequest("123456785", "Camila", "Soto Vera", "camila@gmail.com",
-                "cliente123", null, "RM", "RM-04", "Irarrazaval 2550");
+                "cliente123", null, "nunoa", "Irarrazaval 2550");
 
         servicio.registro(registro);
 
