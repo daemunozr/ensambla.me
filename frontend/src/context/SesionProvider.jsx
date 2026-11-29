@@ -6,7 +6,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { correoParaApi, usuarioDeApi, perfilParaApi } from "../services/adaptadores.js";
 import * as api from "../services/recursos.js";
-import { EVENTO_SESION_EXPIRADA, SesionContext, borrarSesion, guardarSesion, leerSesion } from "./sesion.js";
+import {
+	EVENTO_SESION_EXPIRADA,
+	EVENTO_SESION_RENOVADA,
+	SesionContext,
+	borrarSesion,
+	guardarSesion,
+	leerSesion,
+} from "./sesion.js";
 
 export default function SesionProvider({ children }) {
 	const [sesion, setSesion] = useState(leerSesion);
@@ -16,6 +23,19 @@ export default function SesionProvider({ children }) {
 		const alExpirar = () => setSesion(null);
 		window.addEventListener(EVENTO_SESION_EXPIRADA, alExpirar);
 		return () => window.removeEventListener(EVENTO_SESION_EXPIRADA, alExpirar);
+	}, []);
+
+	// Se renovaron los tokens y la API pudo entregar otro rol (un administrador se lo cambio). Solo entonces se
+	// reemplaza la sesion del estado: si no cambio, se conserva el mismo objeto, porque hay efectos que dependen
+	// de su identidad (el Checkout vuelve a pedir la cuenta). Nadie lee los tokens de este estado: el cliente HTTP
+	// los toma de sessionStorage, asi que dejarlos atrasados aqui es inocuo.
+	useEffect(() => {
+		const alRenovar = () => {
+			const leida = leerSesion();
+			setSesion((actual) => (leida && actual && leida.rol !== actual.rol ? leida : actual));
+		};
+		window.addEventListener(EVENTO_SESION_RENOVADA, alRenovar);
+		return () => window.removeEventListener(EVENTO_SESION_RENOVADA, alRenovar);
 	}, []);
 
 	/**

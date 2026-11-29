@@ -231,9 +231,13 @@ function atender(metodo, ruta, cuerpo, yo) {
 		if (id === "refresh") {
 			const token = cuerpo.refreshToken ?? "";
 			if (!token.startsWith("REFRESH|")) return error(401, "El token es invalido o esta vencido.");
-			const [rol, run] = token.slice(8).split(":");
+			const [rolDelToken, run] = token.slice(8).split(":");
+			// Como la API real, el rol sale de la base y no del token: si cambio desde que se emitio, llega el nuevo.
+			// Las sesiones de prueba (SESION_ADMIN...) no siempre estan en la semilla: ahi vale el del token.
+			const cuenta = bd.usuarios.find((u) => u.run === run);
+			const rol = cuenta?.tipoUsuario ?? rolDelToken;
 			return respuesta(200, {
-				...tokensDe({ run, tipoUsuario: rol, nombre: "" }),
+				...tokensDe({ run, tipoUsuario: rol, nombre: cuenta?.nombre ?? "" }),
 				accessToken: `${rol}:${run}|nuevo`,
 			});
 		}

@@ -583,7 +583,7 @@ Catálogo, ofertas, armado y carrito llevan la barra de categorías. El home del
 indicadores (productos, críticos, usuarios, órdenes) y accesos a cada mantenedor.
 
 **RNF-09 Calidad y pruebas** · `src/**/*.test.js(x)`, `vite.config.js`
-873 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
+881 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
 renderizado, props, estado y eventos, con mocks (`vi.fn`, `vi.spyOn`, `vi.mock`). `npm run coverage`
 llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `creditos.js` y `testing/`).
 
@@ -668,11 +668,11 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | Grupo                                    | Archivos | Pruebas |
 |------------------------------------------|---------:|--------:|
 | Lógica y utilidades (`logic/`, `utils/`) |       13 |     223 |
-| Datos, servicios, contextos y hooks      |       12 |     157 |
-| Componentes (incluido `layout/`)         |       27 |     147 |
+| Datos, servicios, contextos y hooks      |       12 |     163 |
+| Componentes (incluido `layout/`)         |       27 |     149 |
 | Páginas, panel y flujos                  |       36 |     305 |
 | Casos límite (`ramas*.test.jsx`)         |        2 |      41 |
-| **Total**                                |   **90** | **873** |
+| **Total**                                |   **90** | **881** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
 líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 230 pruebas del backend
@@ -935,7 +935,8 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
   renueve deja fuera a la otra; si una respuesta de renovación se pierde en la red, la siguiente renovación se toma
   por una reutilización y también hay que iniciar sesión de nuevo. Tampoco hay límite de intentos de login.
 - El rol viaja en el token: si un administrador cambia el rol de alguien, el cambio rige al renovar
-  el token de acceso (hasta 15 minutos).
+  el token de acceso (hasta 15 minutos). La interfaz lo refleja en cuanto se renueva, sin recargar: la
+  cabecera y las rutas protegidas se actualizan (un administrador degradado ve «Acceso denegado» en el panel).
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
@@ -1188,6 +1189,10 @@ que la configuración real de Jackson rechace un entero con decimales.
   quedan en `sessionStorage["sesion"]`: recargar mantiene la sesión y cerrar la pestaña la termina. Ante un 401 el
   cliente renueva el token **una vez** (`POST /auth/refresh`, compartido si varias llamadas fallan a la vez) y repite
   la llamada; si no se puede, borra la sesión y la interfaz vuelve al inicio de sesión. Un 403 no cierra la sesión.
+  Al renovar, el cliente emite un evento (`EVENTO_SESION_RENOVADA`) y `SesionProvider` vuelve a leer la sesión, pero solo
+  la reemplaza si el rol cambió: así un ascenso o una degradación se ven sin recargar, y una renovación normal no
+  vuelve a disparar efectos que dependen del objeto de sesión (el checkout pide de nuevo la cuenta). Si el usuario
+  cerró sesión mientras se renovaba, la renovación no la recrea.
 - **Roles**: `RutaProtegida` y los menús usan `sesion.rol` (el de `TokenResponse`), pero quien manda es la API: un
   administrador ve todo; Logística solo lee productos y boletas (no pide `GET /usuarios`; el nombre del cliente sale
   de la boleta); un Cliente ve solo sus boletas.

@@ -1,7 +1,16 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
-import { SESION_ADMIN, SESION_CLIENTE, SESION_LOGISTICA, limpiarAlmacenamiento, renderConProviders } from "../../testUtils.jsx";
+import { peticion } from "../../services/api.js";
+import { baseDeDatos, vencerAccesos } from "../../testing/apiFalsa.js";
+import {
+	SESION_ADMIN,
+	SESION_CLIENTE,
+	SESION_LOGISTICA,
+	limpiarAlmacenamiento,
+	renderConProviders,
+	sesionDe,
+} from "../../testUtils.jsx";
 import Header from "./Header.jsx";
 
 function montar(sesion) {
@@ -43,6 +52,37 @@ describe("Header", () => {
 
 		expect(screen.getByRole("link", { name: "Panel de administracion" })).toHaveAttribute("href", "/admin");
 		expect(screen.getByRole("link", { name: "Mis compras" })).toBeInTheDocument();
+	});
+
+	// Un administrador cambia el rol de una cuenta con la sesion abierta: el token de acceso vence, el cliente HTTP
+	// renueva y la API entrega el rol nuevo. La cabecera debe reflejarlo sin recargar la pagina.
+	async function renovarConRolNuevo(run, rol) {
+		baseDeDatos().usuarios.find((u) => u.run === run).tipoUsuario = rol;
+		vencerAccesos();
+		await act(async () => {
+			await peticion("GET", "/boletas");
+		});
+	}
+
+	it("un cliente ascendido a administrador ve el enlace al panel al renovarse los tokens", async () => {
+		montar(sesionDe(baseDeDatos().usuarios.find((u) => u.run === "123456785")));
+		expect(screen.queryByRole("link", { name: "Panel de administracion" })).not.toBeInTheDocument();
+		expect(screen.getByText("Hola, Camila (Cliente)")).toBeInTheDocument();
+
+		await renovarConRolNuevo("123456785", "ADMIN");
+
+		expect(await screen.findByRole("link", { name: "Panel de administracion" })).toHaveAttribute("href", "/admin");
+		expect(screen.getByText("Hola, Camila (Administrador)")).toBeInTheDocument();
+	});
+
+	it("un administrador degradado a cliente deja de ver el enlace al panel al renovarse los tokens", async () => {
+		montar(sesionDe(baseDeDatos().usuarios.find((u) => u.run === "190110222")));
+		expect(screen.getByRole("link", { name: "Panel de administracion" })).toBeInTheDocument();
+
+		await renovarConRolNuevo("190110222", "CLIENTE");
+
+		await vi.waitFor(() => expect(screen.queryByRole("link", { name: "Panel de administracion" })).not.toBeInTheDocument());
+		expect(screen.getByText("Hola, Daniel (Cliente)")).toBeInTheDocument();
 	});
 
 	it("Logistica ve su panel pero no «Mis compras», que no es parte de su rol", () => {

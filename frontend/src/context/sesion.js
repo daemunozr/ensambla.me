@@ -45,6 +45,12 @@ export function borrarSesion() {
 /** Aviso de que la API rechazo los tokens y no se pudieron renovar: la sesion termino. */
 export const EVENTO_SESION_EXPIRADA = "ensamblame:sesion-expirada";
 
+/**
+ * Aviso de que los tokens se renovaron: la API entrega entonces el rol vigente en la base, que puede
+ * ser otro si un administrador lo cambio. El proveedor vuelve a leer la sesion guardada.
+ */
+export const EVENTO_SESION_RENOVADA = "ensamblame:sesion-renovada";
+
 /** Vista a la que llega cada rol al autenticarse (RF-02 CA1). */
 export function inicioDeRol(rol) {
 	if (rol === "ADMIN") return "/admin";

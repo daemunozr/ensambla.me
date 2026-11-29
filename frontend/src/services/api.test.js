@@ -1,4 +1,4 @@
-import { EVENTO_SESION_EXPIRADA } from "../context/sesion.js";
+import { EVENTO_SESION_EXPIRADA, EVENTO_SESION_RENOVADA } from "../context/sesion.js";
 import { URL_API, crear, eliminar, obtener, peticion, reemplazar } from "./api.js";
 
 const SESION = {
@@ -188,6 +188,55 @@ describe("cliente HTTP", () => {
 				.map((c) => JSON.parse(c[1].body).refreshToken);
 			expect(enviados).toEqual(["renovacion-1", "renovacion-2"]);
 			expect(sesionGuardada().refreshToken).toBe("renovacion-3");
+		});
+
+		it("al renovar avisa a la interfaz con un evento, una sola vez aunque varias llamadas compartan la renovacion", async () => {
+			iniciarSesion();
+			const alRenovar = vi.fn();
+			window.addEventListener(EVENTO_SESION_RENOVADA, alRenovar);
+			vi.stubGlobal("fetch", async (url, opciones) => {
+				if (url.endsWith("/auth/refresh")) return renovado();
+				return opciones.headers.Authorization === "Bearer acceso-1" ? json(401, {}) : json(200, []);
+			});
+
+			await Promise.all([obtener("/boletas"), obtener("/usuarios")]);
+			window.removeEventListener(EVENTO_SESION_RENOVADA, alRenovar);
+
+			expect(alRenovar).toHaveBeenCalledTimes(1);
+		});
+
+		it("si la renovacion falla no avisa de ninguna renovacion", async () => {
+			iniciarSesion();
+			const alRenovar = vi.fn();
+			window.addEventListener(EVENTO_SESION_RENOVADA, alRenovar);
+			responder(json(401, {}), json(401, { mensaje: "el token es invalido" }), json(401, {}));
+
+			await obtener("/boletas");
+			window.removeEventListener(EVENTO_SESION_RENOVADA, alRenovar);
+
+			expect(alRenovar).not.toHaveBeenCalled();
+		});
+
+		it("si la sesion se cierra mientras se renueva, no se vuelve a crear con tokens que ya no sirven", async () => {
+			iniciarSesion();
+			const alRenovar = vi.fn();
+			window.addEventListener(EVENTO_SESION_RENOVADA, alRenovar);
+			let lecturas = 0;
+			vi.stubGlobal("fetch", async (url) => {
+				if (url.endsWith("/auth/refresh")) {
+					// El usuario pulso «Cerrar sesion» mientras la renovacion estaba en vuelo.
+					window.sessionStorage.removeItem("sesion");
+					return renovado();
+				}
+				lecturas += 1;
+				return lecturas === 1 ? json(401, {}) : json(200, []);
+			});
+
+			await obtener("/productos");
+			window.removeEventListener(EVENTO_SESION_RENOVADA, alRenovar);
+
+			expect(window.sessionStorage.getItem("sesion")).toBeNull();
+			expect(alRenovar).not.toHaveBeenCalled();
 		});
 
 		it("si no se puede renovar termina la sesion y avisa", async () => {

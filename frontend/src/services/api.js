@@ -8,7 +8,7 @@
  *
  * La URL base sale de VITE_API_URL en el momento de compilar.
  */
-import { EVENTO_SESION_EXPIRADA, borrarSesion, guardarSesion, leerSesion } from "../context/sesion.js";
+import { EVENTO_SESION_EXPIRADA, EVENTO_SESION_RENOVADA, borrarSesion, guardarSesion, leerSesion } from "../context/sesion.js";
 
 export const URL_API = (import.meta.env.VITE_API_URL ?? "http://localhost:8080/api/v1").replace(/\/$/, "");
 
@@ -37,12 +37,17 @@ function renovar() {
 		.then(async (respuesta) => {
 			if (!respuesta.ok) return false;
 			const tokens = await respuesta.json();
+			const vigente = leerSesion();
+			// Si se cerro la sesion mientras se renovaba, no se la recrea con tokens que el logout ya revoco.
+			if (!vigente) return false;
 			guardarSesion({
-				...leerSesion(),
+				...vigente,
 				accessToken: tokens.accessToken,
 				refreshToken: tokens.refreshToken,
 				rol: tokens.rol,
 			});
+			// El rol pudo cambiar: la interfaz (que guarda la sesion en su estado) tiene que enterarse.
+			window.dispatchEvent(new Event(EVENTO_SESION_RENOVADA));
 			return true;
 		})
 		.catch(() => false)
