@@ -6,6 +6,7 @@ import cl.duoc.ensamblame.dto.response.BoletaResponse;
 import cl.duoc.ensamblame.dto.response.DetalleBoletaResponse;
 import cl.duoc.ensamblame.exception.RecursoNoEncontradoException;
 import cl.duoc.ensamblame.exception.ReglaNegocioException;
+import cl.duoc.ensamblame.exception.SolicitudInvalidaException;
 import cl.duoc.ensamblame.model.Boleta;
 import cl.duoc.ensamblame.model.Comuna;
 import cl.duoc.ensamblame.model.DetalleBoleta;
@@ -114,10 +115,19 @@ public class BoletaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el usuario " + run + "."));
     }
 
-    // Una sola linea por SKU: las cantidades de un SKU repetido se suman.
+    // Una sola linea por SKU: las cantidades de un SKU repetido se suman. Cada linea cumple @Min(1), pero la suma
+    // puede desbordar un int: con Integer::sum, dos lineas de 2147483647 daban -2, pasaban la validacion del stock
+    // y lo subian en vez de descontarlo. addExact lo detecta antes de bloquear productos o escribir nada.
     private Map<String, Integer> consolidar(List<LineaBoletaRequest> lineas) {
         Map<String, Integer> cantidades = new LinkedHashMap<>();
-        lineas.forEach(linea -> cantidades.merge(linea.sku(), linea.cantidad(), Integer::sum));
+        for (LineaBoletaRequest linea : lineas) {
+            try {
+                cantidades.merge(linea.sku(), linea.cantidad(), Math::addExact);
+            } catch (ArithmeticException e) {
+                throw new SolicitudInvalidaException("La cantidad total de " + linea.sku()
+                        + " no puede superar " + Integer.MAX_VALUE + " unidades.");
+            }
+        }
         return cantidades;
     }
 

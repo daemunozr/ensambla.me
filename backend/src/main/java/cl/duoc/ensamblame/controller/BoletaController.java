@@ -65,7 +65,7 @@ public class BoletaController {
 
     // Sin token (actual == null) la compra es de invitado; con token queda a nombre de la cuenta.
     @Operation(summary = "Registra una compra",
-            description = "Publica. Con token, la boleta queda a nombre de la cuenta; sin token, es de invitado. Los precios y el envio los calcula el servidor: congela el precio vigente de cada producto, descuenta el stock y numera la boleta ORD-AAAA-NNNN. Todo ocurre en una sola transaccion.",
+            description = "Publica. Con token, la boleta queda a nombre de la cuenta; sin token, es de invitado. Los precios y el envio los calcula el servidor: congela el precio vigente de cada producto, descuenta el stock y numera la boleta ORD-AAAA-NNNN. Todo ocurre en una sola transaccion. Las lineas con el mismo SKU se suman; si la suma supera 2147483647, responde 400.",
             extensions = @Extension(properties = @ExtensionProperty(name = OpenApiConfig.TOKEN_OPCIONAL, value = "true")))
     @ApiResponse(responseCode = "201", description = "Boleta creada")
     @ApiResponse(responseCode = "400", description = "Datos invalidos")

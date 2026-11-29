@@ -15,6 +15,7 @@ import cl.duoc.ensamblame.dto.request.LineaBoletaRequest;
 import cl.duoc.ensamblame.dto.response.BoletaResponse;
 import cl.duoc.ensamblame.exception.RecursoNoEncontradoException;
 import cl.duoc.ensamblame.exception.ReglaNegocioException;
+import cl.duoc.ensamblame.exception.SolicitudInvalidaException;
 import cl.duoc.ensamblame.model.Boleta;
 import cl.duoc.ensamblame.model.Comuna;
 import cl.duoc.ensamblame.model.Producto;
@@ -196,6 +197,48 @@ class BoletaServiceTest {
         assertEquals(1, respuesta.detalles().size());
         assertEquals(3, respuesta.detalles().get(0).cantidad());
         assertEquals(22, teclado.getStock());
+    }
+
+    @Test
+    void dosLineasDelMismoSkuQueDesbordanUnEnteroLanzanSolicitudInvalidaSinTocarNada() {
+        // Con Integer::sum daban -2: pasaban la validacion del stock y lo subian en vez de descontarlo.
+        Producto cpu = producto("CPU-R5-7600", "AMD Ryzen 5 7600", "249990", null, 18);
+
+        SolicitudInvalidaException error = assertThrows(SolicitudInvalidaException.class,
+                () -> crear(null, TipoEntrega.RETIRO,
+                        linea("CPU-R5-7600", Integer.MAX_VALUE), linea("CPU-R5-7600", Integer.MAX_VALUE)));
+
+        assertEquals("La cantidad total de CPU-R5-7600 no puede superar 2147483647 unidades.", error.getMessage());
+        assertEquals(18, cpu.getStock());
+        verify(productoRepository, never()).bloquearPorSku(any());
+        verify(boletaRepository, never()).save(any());
+    }
+
+    @Test
+    void unaSumaQueDesbordaYVuelveAPositivaTambienSeRechaza() {
+        // MAX + MAX + 3 envuelve a 1: con Integer::sum pasaba por una compra de una unidad.
+        assertThrows(SolicitudInvalidaException.class,
+                () -> crear(null, TipoEntrega.RETIRO, linea("CPU-R5-7600", Integer.MAX_VALUE),
+                        linea("CPU-R5-7600", Integer.MAX_VALUE), linea("CPU-R5-7600", 3)));
+
+        verify(productoRepository, never()).bloquearPorSku(any());
+        verify(boletaRepository, never()).save(any());
+    }
+
+    @Test
+    void unaSumaQueLlegaExactoAIntegerMaxValueNoDesbordaYSeRechazaPorFaltaDeStock() {
+        Producto teclado = producto("PER-KB-MECH", "Teclado mecanico", "34990", null, 25);
+        when(productoRepository.bloquearPorSku(any())).thenReturn(List.of(teclado));
+
+        ReglaNegocioException suma = assertThrows(ReglaNegocioException.class,
+                () -> crear(null, TipoEntrega.RETIRO, linea("PER-KB-MECH", Integer.MAX_VALUE - 1), linea("PER-KB-MECH", 1)));
+        ReglaNegocioException sola = assertThrows(ReglaNegocioException.class,
+                () -> crear(null, TipoEntrega.RETIRO, linea("PER-KB-MECH", Integer.MAX_VALUE)));
+
+        assertTrue(suma.getMessage().contains("Teclado mecanico (quedan 25)"));
+        assertTrue(sola.getMessage().contains("Teclado mecanico (quedan 25)"));
+        assertEquals(25, teclado.getStock());
+        verify(boletaRepository, never()).save(any());
     }
 
     @Test

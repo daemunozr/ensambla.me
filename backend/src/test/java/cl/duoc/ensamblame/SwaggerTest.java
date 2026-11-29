@@ -202,10 +202,19 @@ class SwaggerTest {
                 .andExpect(status().isCreated());
     }
 
+    private int stockDe(String sku) throws Exception {
+        return mapper.readTree(mockMvc.perform(get("/api/v1/productos/" + sku))
+                .andReturn().getResponse().getContentAsString()).get("stock").asInt();
+    }
+
+    private static final String COMPRA_CON_LINEAS = """
+            {"nombre": "Pedro", "correo": "pedro@gmail.com", "direccion": "Av. Matta 410",
+             "comuna": "nunoa", "entrega": "RETIRO", "medioPago": "Tarjeta", "lineas": %s}
+            """;
+
     @Test
     void unaCompraConUnaComunaInexistenteResponde404YNoDescuentaStock() throws Exception {
-        int antes = mapper.readTree(mockMvc.perform(get("/api/v1/productos/PER-KB-MECH"))
-                .andReturn().getResponse().getContentAsString()).get("stock").asInt();
+        int antes = stockDe("PER-KB-MECH");
         String compra = """
                 {"nombre": "Pedro", "correo": "pedro@gmail.com", "direccion": "Av. Matta 410",
                  "comuna": "no-existe", "entrega": "DOMICILIO", "medioPago": "Tarjeta",
@@ -216,9 +225,35 @@ class SwaggerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.mensaje").value("No existe la comuna no-existe."));
 
-        int despues = mapper.readTree(mockMvc.perform(get("/api/v1/productos/PER-KB-MECH"))
-                .andReturn().getResponse().getContentAsString()).get("stock").asInt();
-        assertThat(despues).isEqualTo(antes);
+        assertThat(stockDe("PER-KB-MECH")).isEqualTo(antes);
+    }
+
+    @Test
+    void lineasDelMismoSkuQueDesbordanUnEnteroResponden400YNoCambianElStock() throws Exception {
+        // Antes sumaban -2: la compra respondia 201 con total negativo y el stock subia.
+        int antes = stockDe("CPU-R5-7600");
+        String lineas = "[{\"sku\": \"CPU-R5-7600\", \"cantidad\": 2147483647},"
+                + " {\"sku\": \"CPU-R5-7600\", \"cantidad\": 2147483647}]";
+
+        mockMvc.perform(post("/api/v1/boletas").contentType(MediaType.APPLICATION_JSON)
+                        .content(COMPRA_CON_LINEAS.formatted(lineas)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("La cantidad total de CPU-R5-7600 no puede superar 2147483647 unidades."));
+
+        assertThat(stockDe("CPU-R5-7600")).isEqualTo(antes);
+    }
+
+    @Test
+    void unaCantidadFueraDelRangoDeUnEnteroResponde400() throws Exception {
+        int antes = stockDe("CPU-R5-7600");
+        String lineas = "[{\"sku\": \"CPU-R5-7600\", \"cantidad\": 2147483648}]";
+
+        mockMvc.perform(post("/api/v1/boletas").contentType(MediaType.APPLICATION_JSON)
+                        .content(COMPRA_CON_LINEAS.formatted(lineas)))
+                .andExpect(status().isBadRequest());
+
+        assertThat(stockDe("CPU-R5-7600")).isEqualTo(antes);
     }
 
     @Test

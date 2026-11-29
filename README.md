@@ -670,7 +670,7 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | **Total**                                |   **90** | **857** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 160 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 165 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -834,7 +834,8 @@ token; sin token la compra es de invitado. Los precios y el envío nunca vienen 
 transacción el servidor valida el stock de todas las líneas, congela el precio vigente (con el
 descuento), calcula el envío (domicilio $4.990, gratis desde $200.000; retiro gratis), descuenta el
 stock y numera la boleta `ORD-AAAA-NNNN`. La respuesta trae el detalle, el subtotal, el envío, el
-total y el desglose de IVA (neto + IVA = total). Las líneas con el mismo SKU se suman.
+total y el desglose de IVA (neto + IVA = total). Las líneas con el mismo SKU se suman; si la suma supera
+2147483647 unidades (el máximo de un `int`), responde 400 en vez de desbordar.
 
 #### Autenticación
 
@@ -912,7 +913,7 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 160 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 165 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
   no entra en la imagen) para revisar la especificación OpenAPI y recorrer login → token → consulta.
