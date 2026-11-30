@@ -1,8 +1,9 @@
 # Pantallazos del Documento APIs e Integración
 
-La sección 7.3 de `integracion.md` tiene un espacio para cada una de estas capturas. Cada archivo va en
-`entregables/integracion/img/` con el nombre exacto de la lista, en PNG. Cuando estén todas, se reemplaza
-cada recuadro «Pantallazo pendiente» por su imagen y se vuelve a correr `./generar.sh`.
+La sección 7.3 de `integracion.md` usa cada una de estas capturas como una figura. Cada archivo va en
+`entregables/integracion/img/` con el nombre exacto de la lista, en PNG. Si se toma una de nuevo, se guarda con
+el mismo nombre y se vuelve a correr `./generar.sh`; si cambia lo que muestra, también hay que ajustar el
+rótulo de su figura en `integracion.md`.
 
 ## Preparación
 

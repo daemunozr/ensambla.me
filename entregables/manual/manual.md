@@ -116,8 +116,7 @@ desarrollar sin Docker, como explica el README del repositorio (secciones 1 y 11
 
 *Levantar el sistema con Docker Compose*
 
-> **Pantallazo pendiente: `img/01-docker.png`.** Terminal con `docker compose up -d --build` terminado y
-> `docker compose ps` con los tres servicios en estado `healthy`.
+![](img/01-docker.png){width=85%}
 
 *Nota: los tres contenedores quedan en segundo plano. Se detienen con `docker compose down`. Es un entorno de
 pruebas: al detenerse, la API elimina las tablas y en cada arranque las crea de nuevo con los datos de ejemplo, así

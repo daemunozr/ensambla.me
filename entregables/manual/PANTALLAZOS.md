@@ -10,8 +10,8 @@ Después de cambiar una captura se vuelve a correr `./generar.sh`.
 2. Ejecutar `docker compose ps`.
 3. Capturar la terminal con la salida de ambos comandos: deben verse los tres servicios (`mariadb`,
    `backend` y `frontend`) con el estado `healthy`.
-4. Guardar la captura como `img/01-docker.png` y, en `manual.md`, reemplazar el recuadro «Pantallazo
-   pendiente» de la Figura 1 por `![](img/01-docker.png){width=85%}`.
+4. Guardar la captura como `img/01-docker.png`. La Figura 1 de `manual.md` ya la usa
+   (`![](img/01-docker.png){width=85%}`): basta volver a correr `./generar.sh`.
 
 ## Capturas automáticas
 
@@ -37,7 +37,7 @@ Sin Docker sirven la API con H2 en memoria y `npm run dev`, como en las pruebas 
 
 | Archivo | Figura | Muestra |
 |---|---:|---|
-| `01-docker.png` | 1 | Levantar el sistema con Docker Compose (**a mano, pendiente**) |
+| `01-docker.png` | 1 | Levantar el sistema con Docker Compose (a mano) |
 | `02-tienda.png` | 2 | La tienda recién instalada |
 | `03-swagger.png` | 3 | Documentación de la API en Swagger UI |
 | `04-registro-errores.png` | 4 | Formulario de registro con los campos obligatorios sin completar |

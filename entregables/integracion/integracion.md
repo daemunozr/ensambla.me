@@ -834,55 +834,27 @@ Las 56 peticiones respondieron lo esperado. Las siete restricciones `CHECK` que 
 Las siguientes capturas muestran la interfaz junto a la pestaña «Red» de las herramientas de desarrollo
 del navegador, con el sistema levantado en Docker sobre MariaDB.
 
-> **Pantallazo pendiente: `img/01-swagger.png`.** Swagger UI con los seis grupos de endpoints.
+![Figura 3. Swagger UI documenta los 25 endpoints de la versión 1; la captura muestra el grupo Usuarios y los esquemas, y a la derecha las peticiones que hizo la prueba.](img/01-swagger.png){width=100%}
 
-*Figura 3. Swagger UI documenta los 25 endpoints de la versión 1.*
+![Figura 4. Al abrir la tienda, el frontend pide productos, categorías y comunas y muestra el catálogo.](img/02-catalogo.png){width=100%}
 
-> **Pantallazo pendiente: `img/02-catalogo.png`.** Catálogo con `GET /api/v1/productos` en 200.
+![Figura 5. El inicio de sesión recibe los tokens JWT y luego pide la cuenta con `/usuarios/me`; la captura es de «Mi perfil», ya con la sesión abierta.](img/03-login.png){width=100%}
 
-*Figura 4. Al abrir la tienda, el frontend pide productos y categorías y muestra el catálogo.*
+![Figura 6. Un 401 del login se muestra como «Correo o contrasena incorrectos.».](img/04-login-error.png){width=100%}
 
-> **Pantallazo pendiente: `img/03-login.png`.** `POST /api/v1/auth/login` en 200 con los tokens en la
-> respuesta.
+![Figura 7. El administrador crea un producto (`POST /productos` en 201) y vuelve al listado con el aviso.](img/05-crear-producto.png){width=100%}
 
-*Figura 5. El inicio de sesión recibe los tokens JWT y luego pide la cuenta con `/usuarios/me`.*
+![Figura 8. La compra devuelve la boleta calculada por el servidor (`POST /boletas` en 201).](img/06-compra.png){width=100%}
 
-> **Pantallazo pendiente: `img/04-login-error.png`.** Contraseña incorrecta: 401 y el aviso en la
-> interfaz.
+![Figura 9. Sin stock suficiente, la API responde 409 y la interfaz muestra su mensaje.](img/07-sin-stock.png){width=100%}
 
-*Figura 6. Un 401 del login se muestra como «Correo o contrasena incorrectos.».*
+![Figura 10. Un cliente solo recibe sus propias boletas (`GET /boletas` en 200).](img/08-mis-compras.png){width=100%}
 
-> **Pantallazo pendiente: `img/05-crear-producto.png`.** `POST /api/v1/productos` en 201 y el aviso de
-> producto guardado.
+![Figura 11. El administrador logístico solo lee productos y órdenes: el panel no tiene botones para editar ni eliminar.](img/09-logistica.png){width=100%}
 
-*Figura 7. El administrador crea un producto y vuelve al listado con el aviso.*
+![Figura 12. Un producto con boletas no se puede eliminar: la API responde 409 y el panel muestra el mensaje.](img/10-eliminar-409.png){width=100%}
 
-> **Pantallazo pendiente: `img/06-compra.png`.** `POST /api/v1/boletas` en 201 y la boleta en pantalla.
-
-*Figura 8. La compra devuelve la boleta calculada por el servidor.*
-
-> **Pantallazo pendiente: `img/07-sin-stock.png`.** Compra sin stock: 409 y el mensaje en la interfaz.
-
-*Figura 9. Sin stock suficiente, la API responde 409 y la interfaz muestra su mensaje.*
-
-> **Pantallazo pendiente: `img/08-mis-compras.png`.** «Mis compras» con `GET /api/v1/boletas` en 200.
-
-*Figura 10. Un cliente solo recibe sus propias boletas.*
-
-> **Pantallazo pendiente: `img/09-logistica.png`.** Panel de productos de Logística, en solo lectura y sin
-> botones para editar ni eliminar.
-
-*Figura 11. El administrador logístico solo lee productos y órdenes.*
-
-> **Pantallazo pendiente: `img/10-eliminar-409.png`.** Eliminar un producto que está en boletas: 409 y el
-> mensaje del servidor.
-
-*Figura 12. Un producto con boletas no se puede eliminar.*
-
-> **Pantallazo pendiente: `img/11-mariadb.png`.** Consulta a `boletas` y `detalles_boleta` en MariaDB
-> después de la compra.
-
-*Figura 13. La compra hecha desde la interfaz queda guardada en MariaDB.*
+![Figura 13. La compra hecha desde la interfaz queda guardada en MariaDB (órdenes 0004 y 0005 del 29-11-2026).](img/11-mariadb.png){width=100%}
 
 ## 7.4 Pruebas de extremo a extremo manuales
 

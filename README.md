@@ -736,7 +736,7 @@ usuarios y boletas. El frontend la usa desde la Evaluación 3 (sección 12.8). C
 `mvn spring-boot:run`; se cambian con `app.cors.origen` en `application.yml` o con la variable `APP_CORS_ORIGEN`
 (`CORS_ORIGEN` en los `.env`). Cualquier otro origen recibe 403, también `http://127.0.0.1:5173`: para el
 navegador es distinto de `localhost`.
-La API se documenta con Swagger (sección 11.4). Lo que falta para la Evaluación 3 (los documentos) está en la [sección 12](#12-evaluación-3-estado-y-entregables).
+La API se documenta con Swagger (sección 11.4). El estado de la Evaluación 3 y de sus documentos está en la [sección 12](#12-evaluación-3-estado-y-entregables).
 
 ### 11.1 Requisitos
 
@@ -969,7 +969,7 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 Evaluación Parcial N° 3 (DSY1104, 40 % de la nota final): integrar un backend Spring Boot con la base
 de datos, exponer una API REST documentada en Swagger, asegurarla con roles y JWT, y conectarla con el
 frontend. Todo el código está hecho (tabla 12.2). Los documentos de la sección 12.1 se regeneraron el 29-11-2026 con la API
-de hoy (25 endpoints y la tabla `sesiones`); faltan solo dos pantallazos que se toman a mano (lista «Antes de entregar» en 12.1).
+de hoy (25 endpoints y la tabla `sesiones`), con los pantallazos que se toman a mano ya incluidos (12.1).
 Este apartado resume cómo se cumple cada indicador; la sección 11 describe la API en detalle.
 
 ### 12.1 Entregables y presentación
@@ -990,17 +990,14 @@ cómo).
 | Documento | Carpeta y comando | Estado |
 |---|---|---|
 | ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.1 (29-11-2026): comuna como tabla y sin regiones, sesión revocable, cifras de pruebas, y modelos lógico y físico nuevos (`entregables/ers/modelo-logico.svg`). Se edita a mano: no tiene generador |
-| APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Versión 1.1 (29-11-2026), con los 25 endpoints, la tabla `sesiones`, la rotación del token y las pruebas ejecutadas contra MariaDB. Faltan los 11 pantallazos del panel «Red» de `PANTALLAZOS.md` (el documento los muestra como «Pantallazo pendiente») |
+| APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Versión 1.1 (29-11-2026), con los 25 endpoints, la tabla `sesiones`, la rotación del token y las pruebas ejecutadas contra MariaDB. Incluye los 11 pantallazos tomados a mano el 29-11-2026 (la interfaz junto al panel «Red» y la consulta a MariaDB, `PANTALLAZOS.md`) |
 | Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Versión 1.1 (29-11-2026), sobre la plantilla del curso, con los 25 endpoints (incluye `POST /auth/logout`) |
-| Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Versión 1.1 (29-11-2026), con las 42 capturas automáticas tomadas de nuevo (sin regiones) y 25 endpoints. Falta el pantallazo de la terminal de Docker (`img/01-docker.png`), que se toma a mano |
+| Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Versión 1.1 (29-11-2026), con las 42 capturas automáticas tomadas de nuevo (sin regiones) y 25 endpoints, y el pantallazo de la terminal de Docker (`img/01-docker.png`), tomado a mano |
 | Proyectos comprimidos | `entregables/comprimir.sh`, deja los `.zip` en `entregables/comprimidos/` | Se arman desde el último commit, así que se vuelven a armar al final: `ensamblame-frontend.zip` y `ensamblame-backend.zip` (con `database/`) |
 
-**Antes de entregar** (nada de esto es código; el docente ya permite MariaDB y un único repositorio):
-1. Tomar a mano los 11 pantallazos del panel «Red» del Documento APIs e Integración (`entregables/integracion/PANTALLAZOS.md`) y volver a
-   correr su `./generar.sh`.
-2. Tomar `entregables/manual/img/01-docker.png` (terminal con `docker compose up -d --build` terminado) y volver a correr el `./generar.sh` del manual.
-3. Si el código o un documento cambia después, volver a armar los `.zip` con `entregables/comprimir.sh` tras el último commit (los `.zip` y la carpeta
-   `salida/` de cada documento no se versionan).
+**Antes de entregar:** no queda nada pendiente (el docente ya permite MariaDB y un único repositorio). Si el código o un documento cambia después,
+se regenera con el script de su carpeta y se vuelven a armar los `.zip` con `entregables/comprimir.sh` tras el último commit (los `.zip` y la carpeta
+`salida/` de cada documento no se versionan). Si cambia lo que muestra un pantallazo, se vuelve a tomar y se ajusta su rótulo en el documento.
 
 ### 12.2 Estado frente a la rúbrica
 
@@ -1009,7 +1006,7 @@ cómo).
 | IE3.1.1 Backend y base de datos | 8 % | CRUD de categorías, productos y usuarios, y boletas con detalle y compra transaccional (sección 12.3), sobre MariaDB 11.8 (justificada en la sección 9) con restricciones `CHECK` y claves foráneas de la medida de su padre | Nada pendiente (el docente permite MariaDB) |
 | IE3.2.1 API REST y Swagger | 8 % | 25 operaciones CRUD, de boletas y de auth, versionadas en `/api/v1/...` y documentadas en Swagger UI (12.6); todo error responde con `ErrorResponse` | Nada pendiente: el Documento de APIs (12.1) ya trae las 25 |
 | IE3.3.1 Autenticación JWT y roles | 6 % | Login, registro y logout, JWT de acceso (15 min) y de renovación (7 días, de un solo uso: reutilizarlo cierra la sesión), filtro de seguridad y permisos por rol (12.5) | Nada pendiente en el backend |
-| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): ya está regenerado (25 endpoints); faltan sus 11 pantallazos del panel «Red» |
+| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): ya está regenerado (25 endpoints) y con sus 11 pantallazos |
 | IE3.3.2 Sesión en el frontend | 6 % | Tokens JWT en `sessionStorage`; recargar mantiene la sesión, el token se renueva solo, el rol nuevo se refleja sin recargar y «Cerrar sesión» la revoca en la API (12.8) | Nada pendiente (el razonamiento de seguridad está en 12.8) |
 | IE3.3.3 Restricciones en el frontend | 6 % | `RutaProtegida` según el rol de la sesión (el del token) y la API vuelve a comprobarlo (12.8) | Nada pendiente |
 
@@ -1196,7 +1193,7 @@ que la configuración real de Jackson rechace un entero con decimales.
 6. ~~Pruebas.~~ Hechas.
 7. ~~Integración del frontend con la API.~~ Hecha (12.8), con `PUT /usuarios/me` para el perfil.
 8. ~~Auditoría del código y del README.~~ Hecha (12.9), y una segunda contra el enunciado y la rúbrica (12.10).
-9. ~~Documentos de la sección 12.1.~~ Generados; faltan los pantallazos que se toman a mano.
+9. ~~Documentos de la sección 12.1.~~ Generados el 29-11-2026, con sus pantallazos.
 
 ### 12.8 Integración del frontend con la API
 
@@ -1317,4 +1314,4 @@ sesión y de comunicación eficiente (12.8), RNF-07 y el estado de la rúbrica (
 
 Siguen como limitaciones conocidas (11.5): el token de acceso no se puede revocar (dura 15 minutos), no hay límite de intentos de login, el
 cambio de rol rige al renovar, la rotación no tiene margen de gracia, `ddl-auto: create-drop` no tiene migraciones y el correlativo de la
-boleta se calcula leyendo la última (sus choques se reintentan). Fuera del código siguen pendientes los puntos de «Antes de entregar» (12.1).
+boleta se calcula leyendo la última (sus choques se reintentan). Fuera del código no queda nada pendiente: los documentos y sus pantallazos están hechos (12.1).
