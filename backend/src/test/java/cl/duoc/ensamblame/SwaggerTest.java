@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -97,18 +99,78 @@ class SwaggerTest {
         }));
     }
 
+    /** Rutas privadas que exigen el rol ADMIN: con otro rol responden 403. */
+    private static final String[][] SOLO_ADMIN = {
+            {"/api/v1/usuarios", "get"}, {"/api/v1/usuarios/{run}", "delete"},
+            {"/api/v1/categorias", "post"}, {"/api/v1/categorias/{codigo}", "delete"},
+            {"/api/v1/productos", "post"}, {"/api/v1/productos/{sku}", "put"}};
+
+    /** Rutas privadas que sirven a cualquier rol con sesion: el 403 no puede ocurrir. */
+    private static final String[][] CUALQUIER_ROL = {
+            {"/api/v1/usuarios/me", "get"}, {"/api/v1/usuarios/me", "put"},
+            {"/api/v1/boletas", "get"}, {"/api/v1/boletas/{numero}", "get"}};
+
     @Test
-    void lasRutasPrivadasDeclaranSeguridadYDocumentan401y403() throws Exception {
+    void lasRutasPrivadasDeclaranSeguridadYDocumentan401() throws Exception {
         JsonNode paths = especificacion().get("paths");
-        for (String[] privada : new String[][] {
-                {"/api/v1/usuarios", "get"}, {"/api/v1/usuarios/me", "get"}, {"/api/v1/usuarios/me", "put"}, {"/api/v1/usuarios/{run}", "delete"},
-                {"/api/v1/categorias", "post"}, {"/api/v1/categorias/{codigo}", "delete"},
-                {"/api/v1/productos", "post"}, {"/api/v1/productos/{sku}", "put"},
-                {"/api/v1/boletas", "get"}, {"/api/v1/boletas/{numero}", "get"}}) {
-            JsonNode operacion = paths.get(privada[0]).get(privada[1]);
-            assertThat(operacion.path("security").isEmpty()).as("security de %s %s", privada[1], privada[0]).isFalse();
-            assertThat(operacion.at("/responses/401").isMissingNode()).as("401 de %s %s", privada[1], privada[0]).isFalse();
-            assertThat(operacion.at("/responses/403").isMissingNode()).as("403 de %s %s", privada[1], privada[0]).isFalse();
+        for (String[][] grupo : new String[][][] {SOLO_ADMIN, CUALQUIER_ROL}) {
+            for (String[] privada : grupo) {
+                JsonNode operacion = paths.get(privada[0]).get(privada[1]);
+                assertThat(operacion.path("security").isEmpty()).as("security de %s %s", privada[1], privada[0]).isFalse();
+                assertThat(operacion.at("/responses/401").isMissingNode()).as("401 de %s %s", privada[1], privada[0]).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void elDocumentaUn403SoloDondeElRolPuedeFaltar() throws Exception {
+        JsonNode paths = especificacion().get("paths");
+        for (String[] ruta : SOLO_ADMIN) {
+            assertThat(paths.get(ruta[0]).get(ruta[1]).at("/responses/403").isMissingNode())
+                    .as("403 de %s %s", ruta[1], ruta[0]).isFalse();
+        }
+        for (String[] ruta : CUALQUIER_ROL) {
+            assertThat(paths.get(ruta[0]).get(ruta[1]).at("/responses/403").isMissingNode())
+                    .as("403 de %s %s: cualquier rol con sesion puede usarla", ruta[1], ruta[0]).isTrue();
+        }
+    }
+
+    /**
+     * Lo que la especificacion dice debe ser lo que la API hace: cada operacion que exige sesion documenta un 403
+     * exactamente cuando un LOGISTICA o un CLIENTE reales lo reciben. Asi, una ruta nueva (o una regla nueva en
+     * SeguridadConfig) que no se refleje en la documentacion hace fallar esta prueba.
+     */
+    @Test
+    void elDocumentado403CoincideConLoQueResponde() throws Exception {
+        String logistica = tokenDe("bodega@duoc.cl", "bodega123");
+        String cliente = tokenDe("camila@gmail.com", "cliente123");
+        List<String> revisadas = new ArrayList<>();
+        especificacion().get("paths").properties().forEach(ruta -> ruta.getValue().properties().forEach(metodo -> {
+            JsonNode operacion = metodo.getValue();
+            boolean exigeSesion = !operacion.path("security").isEmpty() && !operacion.path("security").toString().contains("{}");
+            if (!exigeSesion) {
+                return;
+            }
+            String url = ruta.getKey().replaceAll("\\{[^}]+}", "x");
+            boolean documenta403 = !operacion.at("/responses/403").isMissingNode();
+            boolean responde403 = List.of(logistica, cliente).stream().anyMatch(token -> {
+                try {
+                    return mockMvc.perform(request(HttpMethod.valueOf(metodo.getKey().toUpperCase()), url)
+                                    .header("Authorization", "Bearer " + token)
+                                    .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                            .andReturn().getResponse().getStatus() == 403;
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            assertThat(documenta403).as("403 de %s %s", metodo.getKey(), ruta.getKey()).isEqualTo(responde403);
+            revisadas.add(metodo.getKey() + " " + ruta.getKey());
+        }));
+        // La revision cubre toda operacion privada, tambien las que no esten en las listas de arriba.
+        for (String[][] grupo : new String[][][] {SOLO_ADMIN, CUALQUIER_ROL}) {
+            for (String[] ruta : grupo) {
+                assertThat(revisadas).contains(ruta[1] + " " + ruta[0]);
+            }
         }
     }
 
@@ -134,13 +196,17 @@ class SwaggerTest {
         assertThat(comprar.get("security").toString()).contains("bearerAuth").contains("{}");
     }
 
-    private String tokenDeAdmin() throws Exception {
+    private String tokenDe(String correo, String contrasena) throws Exception {
         String login = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"admin@duoc.cl\",\"contrasena\":\"admin1234\"}"))
+                        .content("{\"correo\":\"" + correo + "\",\"contrasena\":\"" + contrasena + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return mapper.readTree(login).get("accessToken").asText();
+    }
+
+    private String tokenDeAdmin() throws Exception {
+        return tokenDe("admin@duoc.cl", "admin1234");
     }
 
     @Test

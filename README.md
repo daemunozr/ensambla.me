@@ -686,7 +686,7 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 | **Total**                                |   **90** | **881** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
-líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 230 pruebas del backend
+líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 232 pruebas del backend
 (JUnit 5 y Mockito) son aparte: `cd backend && mvn test` (sección 11.5).
 
 ### Pruebas de extremo a extremo (manuales)
@@ -843,7 +843,7 @@ cliente ──JSON──▶ controller ──▶ service ──▶ repository �
 OpenAPI en `/v3/api-docs`; ambas son públicas y se apagan con `SWAGGER_ENABLED=false`. Para probar una ruta
 privada: (1) `POST /api/v1/auth/login` con una cuenta de ejemplo (el cuerpo ya viene relleno con
 `camila@gmail.com`); (2) copiar el `accessToken` de la respuesta; (3) pulsar **Authorize** y pegarlo. Dura 15
-minutos. Cada operación indica el rol necesario y sus respuestas (400, 401, 403, 404, 409); el candado marca
+minutos. Cada operación indica el rol necesario y sus respuestas (400, 401, 403 solo donde algún rol queda fuera, 404, 409); el candado marca
 las privadas y `POST /boletas` acepta el token pero no lo exige. Los errores comparten el esquema `ErrorResponse`.
 
 Todas las rutas cuelgan de `/api/v1/`; las rutas sin versión (`/api/productos`) ya no existen: sin token
@@ -953,7 +953,7 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 - `JWT_SECRET` tiene un valor de desarrollo; en producción debe ser otro, de al menos 32 caracteres.
 - `ddl-auto: create-drop` recrea las tablas en cada arranque y las elimina al detener la API: solo sirve en un entorno de pruebas, y no hay migraciones.
 - Faltan la compatibilidad de componentes y los blogs del modelo completo.
-- Las 230 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
+- Las 232 pruebas no usan MariaDB. La mayoría son unitarias (Mockito y MockMvc); las de
   `SeguridadWebTest` levantan el filtro de seguridad real con tokens reales para recorrer las reglas
   de acceso por rol, y `SwaggerTest` arranca la aplicación completa con H2 en memoria (solo en pruebas,
   no entra en la imagen) para revisar la especificación OpenAPI, recorrer login → token → consulta y comprobar el CORS
@@ -1131,7 +1131,7 @@ Roles: Admin (`ADMIN`), Logística (`LOGISTICA`, el «Vendedor» del enunciado) 
 | `POST`, `PUT`, `DELETE /usuarios…` | Mantenedor de usuarios | `UsuarioRequest` | 201/200/204, 400, 404, 409 | Privada | Admin |
 | `GET /usuarios/me` | Perfil de la cuenta en sesión | — | 200, 401 | Privada | Todos |
 | `PUT /usuarios/me` | Edita la cuenta en sesión (y su contraseña) | `PerfilRequest` | 200, 400, 401, 409 | Privada | Todos |
-| `GET /boletas` | Lista las boletas | — | 200, 401, 403 | Privada | Admin y Logística (todas), Cliente (las suyas) |
+| `GET /boletas` | Lista las boletas | — | 200, 401 | Privada | Admin y Logística (todas), Cliente (las suyas) |
 | `GET /boletas/{numero}` | Detalle con neto, IVA y total | — | 200, 401, 404 | Privada | Admin y Logística; Cliente solo la suya |
 | `POST /boletas` | Registra la compra (12.3) | Comprador, entrega, medio de pago y líneas `{sku, cantidad}` (sin RUN: sale del token) | 201, 400, 409 (sin stock o choque simultáneo) | Pública, con token opcional (con él, queda a nombre de la cuenta) | — |
 
@@ -1166,8 +1166,9 @@ Implementado con `springdoc-openapi-starter-webmvc-ui` 3.2.0: interfaz en `/swag
 especificación OpenAPI 3.1 en `/v3/api-docs`, ambas públicas (`SWAGGER_ENABLED=false` las apaga).
 
 - `OpenApiConfig` define el título, la versión `v1`, cómo autenticarse y el esquema Bearer para «Authorize».
-  Un personalizador agrega 401 y 403 a toda operación privada y fija `ErrorResponse` como cuerpo de
-  cualquier error, así no se repite en cada método.
+  Un personalizador agrega 401 a toda operación privada, 403 solo a las que exigen el rol ADMIN (las que sirven a
+  cualquier rol con sesión se marcan con la extensión `x-cualquier-rol`, que no sale en la especificación) y fija
+  `ErrorResponse` como cuerpo de cualquier error, así no se repite en cada método.
 - Cada controlador lleva `@Tag`; cada método, `@Operation` (resumen y rol requerido) y `@ApiResponse` con
   los códigos de la tabla 12.4. Los DTO traen `@Schema` con descripción y ejemplo, de modo que «Try it out»
   ya viene con cuerpos válidos.
@@ -1182,8 +1183,9 @@ de las reglas de cada mantenedor (`ProductoServiceTest`, `CategoriaServiceTest`,
 la propia cuenta y el paso del asistente), de cada error (`ResponseEntityHandlerTest`), del reintento de las compras simultáneas
 (`ConflictoDeConcurrenciaTest`, `BoletaReintentoTest`), del esquema (`EsquemaTest`) y de acceso por rol: `SeguridadWebTest`
 recorre las rutas con el filtro de seguridad real y comprueba 200, 401 y 403 según el rol; `SwaggerTest`
-arranca la aplicación con H2 y comprueba que toda ruta esté documentada, con resumen, seguridad y errores, y
-que la configuración real de Jackson rechace un entero con decimales.
+arranca la aplicación con H2 y comprueba que toda ruta esté documentada, con resumen, seguridad y errores, que el
+403 documentado coincida con lo que reciben un Logística y un Cliente reales, y que la configuración real de Jackson
+rechace un entero con decimales.
 
 1. ~~Entidades y repositorios de `Boleta` y `DetalleBoleta`.~~ Hecho.
 2. ~~Servicio de compra y endpoints de boletas.~~ Hecho, con sus pruebas.
@@ -1307,7 +1309,9 @@ Revisión del backend, del frontend y de la base contra el Anexo 1 y la rúbrica
 | 6d | CORS por defecto: solo 5173, así que la tienda en Docker (8081) recibía 403 con la API levantada con `mvn spring-boot:run` | Baja | Origen 8081 en el valor por defecto | `53ac587` |
 | 6e | El rol de la interfaz no se actualizaba al renovar el token | Baja | `EVENTO_SESION_RENOVADA` (12.8) | `a3a02c5` |
 
-Hoy hay 230 pruebas del backend y 881 del frontend. Los cuatro documentos de la sección 12.1 se regeneraron con estas correcciones; al hacerlo también
+Hoy hay 232 pruebas del backend y 881 del frontend. Después de la tabla se corrigió que Swagger declarara un 403 en
+`GET` y `PUT /usuarios/me` y en la lectura de boletas, que cualquier rol con sesión usa y que por eso nunca lo recibe: ahora
+el 403 solo figura donde un rol queda fuera (ADMIN) y `SwaggerTest` lo contrasta con las respuestas reales. Los cuatro documentos de la sección 12.1 se regeneraron con estas correcciones; al hacerlo también
 se enmendó que el ERS y el manual dijeran que los datos persisten entre arranques (la API recrea las tablas en cada arranque). También se corrigió el README: la justificación de MariaDB (9), el reintento de conexión
 a la base (11.2: lo hace Docker, no Spring), el nombre «Vendedor» en 3.3, el título de la sección 4, el razonamiento de seguridad de la
 sesión y de comunicación eficiente (12.8), RNF-07 y el estado de la rúbrica (12.2).

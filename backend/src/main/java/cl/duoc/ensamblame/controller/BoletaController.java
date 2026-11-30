@@ -42,7 +42,8 @@ public class BoletaController {
     // GET /api/v1/boletas   o   GET /api/v1/boletas?usuario=123456785 (solo el personal puede filtrar)
     // Un cliente solo ve sus boletas: se ignora el filtro y se usa su RUN.
     @Operation(summary = "Lista las boletas",
-            description = "ADMIN y LOGISTICA ven todas (y pueden filtrar con `usuario`); un CLIENTE solo ve las suyas e ignora el filtro. De la mas reciente a la mas antigua.")
+            description = "ADMIN y LOGISTICA ven todas (y pueden filtrar con `usuario`); un CLIENTE solo ve las suyas e ignora el filtro. De la mas reciente a la mas antigua.",
+            extensions = @Extension(properties = @ExtensionProperty(name = OpenApiConfig.CUALQUIER_ROL, value = "true")))
     @ApiResponse(responseCode = "200", description = "Lista de boletas")
     @SecurityRequirement(name = "bearerAuth")
     @GetMapping
@@ -53,7 +54,8 @@ public class BoletaController {
     }
 
     @Operation(summary = "Obtiene una boleta",
-            description = "ADMIN y LOGISTICA ven cualquiera. Un CLIENTE solo ve las suyas: la de otra cuenta o la de un invitado responde 404.")
+            description = "ADMIN y LOGISTICA ven cualquiera. Un CLIENTE solo ve las suyas: la de otra cuenta o la de un invitado responde 404.",
+            extensions = @Extension(properties = @ExtensionProperty(name = OpenApiConfig.CUALQUIER_ROL, value = "true")))
     @ApiResponse(responseCode = "200", description = "La boleta con su detalle, neto, IVA y total")
     @ApiResponse(responseCode = "404", description = "No existe la boleta (o no es del cliente)")
     @SecurityRequirement(name = "bearerAuth")

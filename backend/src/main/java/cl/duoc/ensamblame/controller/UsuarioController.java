@@ -1,11 +1,14 @@
 package cl.duoc.ensamblame.controller;
 
+import cl.duoc.ensamblame.config.OpenApiConfig;
 import cl.duoc.ensamblame.dto.request.PerfilRequest;
 import cl.duoc.ensamblame.dto.request.UsuarioRequest;
 import cl.duoc.ensamblame.dto.response.UsuarioResponse;
 import cl.duoc.ensamblame.security.UsuarioAutenticado;
 import cl.duoc.ensamblame.service.UsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.extensions.Extension;
+import io.swagger.v3.oas.annotations.extensions.ExtensionProperty;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,7 +48,8 @@ public class UsuarioController {
 
     // La cuenta en sesion, segun el token. Lo puede usar cualquier rol.
     @Operation(summary = "Cuenta en sesion",
-            description = "Devuelve la cuenta a la que pertenece el token. Lo puede usar cualquier rol.")
+            description = "Devuelve la cuenta a la que pertenece el token. Lo puede usar cualquier rol.",
+            extensions = @Extension(properties = @ExtensionProperty(name = OpenApiConfig.CUALQUIER_ROL, value = "true")))
     @ApiResponse(responseCode = "200", description = "La cuenta en sesion")
     @GetMapping("/me")
     public ResponseEntity<UsuarioResponse> perfil(@AuthenticationPrincipal UsuarioAutenticado actual) {
@@ -54,7 +58,8 @@ public class UsuarioController {
 
     // La cuenta en sesion edita sus datos; el RUN y el rol salen del token y no se pueden cambiar.
     @Operation(summary = "Edita la cuenta en sesion",
-            description = "Cualquier rol con sesion. Cambia los datos de la cuenta del token, nunca el RUN ni el rol. Para cambiar la contrasena se envian `contrasenaActual` y `contrasenaNueva`. El token sigue siendo valido aunque cambie el correo.")
+            description = "Cualquier rol con sesion. Cambia los datos de la cuenta del token, nunca el RUN ni el rol. Para cambiar la contrasena se envian `contrasenaActual` y `contrasenaNueva`. El token sigue siendo valido aunque cambie el correo.",
+            extensions = @Extension(properties = @ExtensionProperty(name = OpenApiConfig.CUALQUIER_ROL, value = "true")))
     @ApiResponse(responseCode = "200", description = "Cuenta actualizada")
     @ApiResponse(responseCode = "400", description = "Datos invalidos o contrasena actual incorrecta")
     @ApiResponse(responseCode = "404", description = "No existe la comuna")

@@ -49,7 +49,17 @@ public class OpenApiConfig {
     /** Extension que marca una operacion cuyo token es opcional; ver el controlador de boletas. */
     public static final String TOKEN_OPCIONAL = "x-token-opcional";
 
-    /** Documenta 401 y 403 en toda operacion que exige sesion, sin repetirlo en cada metodo. */
+    /**
+     * Extension que marca una operacion privada que sirve a cualquier rol con sesion (la de /usuarios/me, la
+     * lectura de boletas): como ningun rol queda fuera, no puede responder 403 y no se documenta. Debe coincidir con
+     * SeguridadConfig; SwaggerTest lo comprueba contra las respuestas reales.
+     */
+    public static final String CUALQUIER_ROL = "x-cualquier-rol";
+
+    /**
+     * Documenta 401 en toda operacion que exige sesion, y 403 en las que ademas exigen un rol concreto (ADMIN),
+     * sin repetirlo en cada metodo.
+     */
     @Bean
     public OpenApiCustomizer erroresDeSeguridad() {
         return openApi -> {
@@ -68,10 +78,14 @@ public class OpenApiConfig {
                 if (tokenOpcional) {
                     operacion.setSecurity(List.of(new SecurityRequirement().addList("bearerAuth"), new SecurityRequirement()));
                 }
+                boolean cualquierRol = operacion.getExtensions() != null
+                        && operacion.getExtensions().remove(CUALQUIER_ROL) != null;
                 boolean exigeSesion = operacion.getSecurity() != null && !operacion.getSecurity().isEmpty() && !tokenOpcional;
                 if (exigeSesion) {
                     agregarSiFalta(operacion, "401", "Falta la sesion o el token es invalido o esta vencido.");
-                    agregarSiFalta(operacion, "403", "La sesion es valida pero el rol no tiene permiso.");
+                    if (!cualquierRol) {
+                        agregarSiFalta(operacion, "403", "La sesion es valida pero el rol no tiene permiso.");
+                    }
                 }
                 // Todo error comparte el mismo cuerpo (ErrorResponse). springdoc pone ahi el tipo que devuelve
                 // el metodo, que no es el del error, asi que se reemplaza.
