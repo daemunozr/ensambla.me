@@ -22,7 +22,7 @@ Cuentas: administrador `admin@duoc.cl` / `admin1234`, logística `bodega@duoc.cl
 
 | Archivo | Cuenta | Pasos | Qué debe verse |
 |---|---|---|---|
-| `01-swagger.png` | Ninguna | Abrir `http://localhost:8080/swagger-ui.html` | Los cinco grupos (Autenticacion, Boletas, Categorias, Productos y Usuarios) con sus endpoints. No hace falta el panel de Red |
+| `01-swagger.png` | Ninguna | Abrir `http://localhost:8080/swagger-ui.html` | Los seis grupos (Autenticacion, Boletas, Categorias, Comunas, Productos y Usuarios) con sus endpoints. No hace falta el panel de Red |
 | `02-catalogo.png` | Ninguna | Recargar la tienda en `/productos` | El catálogo y, en Red, `productos` con estado 200 (Vista previa con la lista) |
 | `03-login.png` | Cliente | «Iniciar sesión» con la cuenta de Camila | En Red, `login` con 200 y la respuesta con `accessToken` y `refreshToken`; debajo, la petición `me` |
 | `04-login-error.png` | Ninguna | Cerrar sesión e iniciar con `camila@gmail.com` y una contraseña incorrecta | El aviso «Correo o contrasena incorrectos.» y, en Red, `login` con 401 |

@@ -8,9 +8,11 @@ lang: es-CL
 
 **Título:** Documentación de la API REST y de su integración con el frontend
 
-**Versión del Documento:** 1.0
+**Versión del Documento:** 1.1
 
 **Fecha de Creación:** 22/11/2026
+
+**Última actualización:** 29/11/2026
 
 **Autor:** Daniel Muñoz
 
@@ -59,8 +61,10 @@ El sistema tiene tres partes independientes, cada una con su propio `docker-comp
 
 ## 2.1 Cómo levantar el sistema
 
-Cada parte se levanta desde su carpeta y en cualquier orden; si la API arranca antes que la base,
-reintenta hasta que esté lista.
+Cada parte se levanta desde su carpeta. El orden recomendado es base de datos, API y tienda: si la API
+arranca antes que la base, no espera (la conexión falla y el contenedor termina) y Docker la reinicia
+(`restart: unless-stopped`) hasta que la base responde. Con `docker compose up -d --build` en la raíz del
+repositorio las tres partes se levantan juntas y la API espera a que la base esté sana.
 
 | Carpeta | Comando | Resultado |
 |---------------|----------------------------------------|---------------------------------------------|
@@ -98,7 +102,9 @@ y con token responden 404 («No existe la ruta /api/productos.»). Una versión 
 ## 2.5 Formato de los errores
 
 Todos los errores comparten el esquema `ErrorResponse`. El campo `errores` trae el mensaje de cada campo
-inválido cuando el error es de validación; en los demás casos es `null`.
+inválido cuando el error es de validación; en los demás casos es `null`. Los errores que Spring genera antes
+de llegar a un controlador (405, 406, 415 y un parámetro que falta) también salen con este esquema y con
+`Content-Type: application/json`, no como `application/problem+json`.
 
 ```json
 {
@@ -111,19 +117,25 @@ inválido cuando el error es de validación; en los demás casos es `null`.
 
 | Código | Cuándo ocurre |
 |------------|----------------------------------------------------------------------------------------|
-| 400 | Un campo no cumple su validación, el JSON está mal formado o un entero llega con decimales |
+| 400 | Un campo no cumple su validación, falta un parámetro, el JSON está mal formado o un entero llega con decimales o fuera de rango |
 | 401 | Falta la sesión, el token es inválido o está vencido, o las credenciales del login son incorrectas |
 | 403 | El rol del token no tiene permiso para la ruta |
 | 404 | No existe el recurso (producto, categoría, usuario, boleta, comuna) o la ruta |
-| 409 | Choca con una regla de negocio: código repetido, sin stock, o se intenta eliminar algo que otros registros usan |
+| 405 | El método no está permitido en la ruta; la respuesta trae la cabecera `Allow` con los permitidos |
+| 406 | El cliente pide un formato que no es `application/json` |
+| 409 | Choca con una regla de negocio: código repetido, sin stock, o se intenta eliminar algo que otros registros usan; también cuando dos transacciones chocan y el reintento no lo resuelve |
+| 415 | El cuerpo llega con un tipo que no es `application/json` |
 | 500 | Error inesperado del servidor: se registra en el log y el cliente solo recibe «Ocurrio un error en el servidor.» |
 
 # 3. Modelo de base de datos
 
-La base es MariaDB 11.8. Las tablas las crea JPA a partir de las entidades del paquete `model` del
-backend, en cada arranque (`ddl-auto: create-drop`). El modelo sigue el que propuso el curso, `USUARIO →
-BOLETA → DETALLE_BOLETA ← PRODUCTO ← CATEGORIA`, y suma la tabla `comunas`, a la que apuntan `usuarios` y
-`boletas`. En el frontend la boleta se llama «orden» y su detalle «ítem de orden», con los mismos campos.
+La base es MariaDB 11.8. Se usa MariaDB y no MySQL, que es el motor que lista el enunciado, porque MySQL ya
+no se encuentra en desarrollo continuo y MariaDB sí lo tiene (la 11.8 es una versión de soporte largo); es
+compatible con MySQL y el docente permite usarla. El sistema se probó solo con MariaDB. Las tablas las crea
+JPA a partir de las entidades del paquete `model` del backend, en cada arranque (`ddl-auto: create-drop`). El
+modelo sigue el que propuso el curso, `USUARIO → BOLETA → DETALLE_BOLETA ← PRODUCTO ← CATEGORIA`, y suma dos
+tablas: `comunas`, a la que apuntan `usuarios` y `boletas`, y `sesiones`, con una fila por inicio de sesión
+(sección 5). En el frontend la boleta se llama «orden» y su detalle «ítem de orden», con los mismos campos.
 
 No hay tabla de regiones ni columna `region`: del despacho se encarga una empresa de logística que ya tiene
 esa información en su base de datos, así que el sistema solo necesita guardar la comuna. Por eso `comunas`
@@ -139,6 +151,7 @@ tiene únicamente `codigo` (su nombre en minúsculas y con guiones, como `nunoa`
 | `usuarios` → `boletas` | 0..1 a N | `usuario_run` es nulo en la compra de un invitado. Un usuario con boletas no se elimina (409). |
 | `boletas` → `detalles_boleta` | 1 a 1..N | Una boleta tiene al menos una línea; el detalle se guarda junto con la boleta. |
 | `productos` → `detalles_boleta` | 1 a N | Un producto que figura en una boleta no se elimina (409), así la boleta nunca pierde su detalle. |
+| `usuarios` → `sesiones` | 1 a N | Una fila por inicio de sesión (`usuario_run`, clave foránea con `ON DELETE CASCADE`): eliminar una cuenta borra sus sesiones y su token de renovación deja de servir. |
 
 Reglas que aplica la base junto con el servicio:
 
@@ -152,10 +165,24 @@ Reglas que aplica la base junto con el servicio:
   la zona `America/Santiago`.
 - **Valores calculados.** Subtotal, neto, IVA (19 %) y total no se guardan: se calculan al responder.
 - **Contraseñas.** Se guardan cifradas con BCrypt y nunca aparecen en una respuesta.
+- **Sesiones.** `sesiones` guarda el `id` de la sesión (el claim `sid` del token de renovación), la cuenta, el
+  identificador del único token de renovación que sirve (`jti_actual`) y `expira_en`; no guarda el token. Cada
+  renovación cambia `jti_actual` con un `UPDATE` condicional que la base ejecuta de a una fila, así que de dos
+  renovaciones simultáneas con el mismo token solo una gana. Una tarea programada (`LimpiezaDeSesiones`) borra
+  cada hora las sesiones vencidas.
+- **Restricciones `CHECK`.** La base rechaza valores imposibles aunque no pasen por la API: en `productos`,
+  `precio >= 0`, `stock >= 0`, `stock_critico >= 0` y `descuento` de 0 a 90; en `boletas`, `costo_envio >= 0`;
+  en `detalles_boleta`, `cantidad > 0` y `precio_unitario >= 0`. Las claves foráneas de `detalles_boleta`
+  tienen la medida de la columna que referencian.
+- **Compras simultáneas.** MariaDB 11.8 aísla las transacciones por instantánea (`innodb_snapshot_isolation`):
+  si otra transacción confirma un cambio en una fila que la compra ya leyó, falla con «Record has changed
+  since last read» en vez de esperar. La API reconoce ese choque, y también los bloqueos y las claves
+  repetidas del correlativo, repite la compra hasta 5 veces y, si el choque persiste, responde 409 sin
+  cambiar nada.
 
 # 4. Documentación de endpoints
 
-Resumen de los 24 endpoints de la versión 1. La columna «Frontend» indica si la tienda lo usa; los que no,
+Resumen de los 25 endpoints de la versión 1. La columna «Frontend» indica si la tienda lo usa; los que no,
 quedan disponibles para Swagger y otros clientes, porque la tienda lee esos datos de la copia que ya
 cargó (sección 6).
 
@@ -164,6 +191,7 @@ cargó (sección 6).
 | POST | `/auth/login` | Inicia sesión | Pública | Sí |
 | POST | `/auth/registro` | Registra un cliente | Pública | Sí |
 | POST | `/auth/refresh` | Renueva los tokens | Pública | Sí |
+| POST | `/auth/logout` | Cierra la sesión | Pública | Sí |
 | GET | `/categorias` | Lista las categorías | Pública | Sí |
 | GET | `/categorias/{codigo}` | Obtiene una categoría | Pública | No |
 | POST | `/categorias` | Crea una categoría | ADMIN | Sí |
@@ -198,8 +226,8 @@ cargó (sección 6).
   (correo o contraseña incorrectos).
 - **Autenticación:** No (pública).
 - **Observaciones:** el error es el mismo si el correo no existe o si la contraseña es incorrecta, para no
-  revelar qué cuentas existen. El correo se acepta con mayúsculas y espacios. Respuesta de ejemplo (tokens
-  acortados):
+  revelar qué cuentas existen. El correo se acepta con mayúsculas y espacios. Cada inicio de sesión abre una
+  sesión propia en el servidor (tabla `sesiones`). Respuesta de ejemplo (tokens acortados):
 
 ```json
 { "accessToken": "eyJhbGciOiJIUzI1NiJ9...", "refreshToken": "eyJhbGciOiJIUzI1NiJ9...",
@@ -232,16 +260,33 @@ cargó (sección 6).
 
 #### POST `/api/v1/auth/refresh`
 
-- **Descripción:** canjea un token de renovación por un token de acceso nuevo y otro de renovación.
+- **Descripción:** canjea un token de renovación por un token de acceso nuevo y otro de renovación. Cada token
+  de renovación sirve **una sola vez**.
 - **Método HTTP:** `POST`
 - **Datos de entrada:** `{ "refreshToken": "eyJhbGciOiJIUzI1NiJ9..." }`
-- **Respuesta:** `200` (tokens nuevos), `400` (falta el token), `401` (token inválido, vencido o que no es
-  de renovación).
+- **Respuesta:** `200` (tokens nuevos), `400` (falta el token), `401` (token inválido, vencido, que no es de
+  renovación, ya usado o de una sesión cerrada).
 - **Autenticación:** No (pública).
-- **Observaciones:** el rol se vuelve a leer de la base, así un cambio de rol se aplica al renovar. Un token
-  de acceso no sirve aquí («El token no es de tipo renovacion.»).
+- **Observaciones:** hay que guardar el token de renovación que llega en la respuesta, porque el anterior deja
+  de servir. Si alguien presenta un token que ya se usó, la API cierra la sesión entera (también deja de servir
+  el token más nuevo) y responde 401 «La sesion ya no es valida. Inicia sesion de nuevo.». El rol se vuelve a
+  leer de la base, así un cambio de rol se aplica al renovar. Un token de acceso no sirve aquí («El token no es
+  de tipo renovacion.»).
 - **Uso en el frontend:** automático. El cliente HTTP lo llama cuando una petición responde 401 (sección
   6.3).
+
+#### POST `/api/v1/auth/logout`
+
+- **Descripción:** cierra la sesión: revoca el token de renovación, de modo que con él ya no se pueden pedir
+  tokens nuevos.
+- **Método HTTP:** `POST`
+- **Datos de entrada:** `{ "refreshToken": "eyJhbGciOiJIUzI1NiJ9..." }`
+- **Respuesta:** `204` (sesión cerrada, sin cuerpo), `400` (falta el token).
+- **Autenticación:** No (pública).
+- **Observaciones:** responde 204 aunque el token ya no sirviera, o ni siquiera fuera un token, para no revelar
+  si servía. El token de acceso en curso sigue valiendo hasta que vence (15 minutos).
+- **Uso en el frontend:** «Cerrar sesión» (`SesionProvider`). La interfaz borra los tokens del navegador al
+  instante y avisa a la API sin esperar su respuesta.
 
 ## 4.2 Categorías (`/api/v1/categorias`)
 
@@ -526,23 +571,36 @@ cargó (sección 6).
 
 # 5. Seguridad de la comunicación
 
-- **Sin estado.** La API no guarda sesiones: cada petición trae su token. El filtro `JwtAuthFilter` lee la
-  cabecera `Authorization: Bearer <token>`, verifica la firma y la vigencia, y deja al usuario autenticado
-  con su rol. Las reglas de acceso están todas en `SeguridadConfig`.
+- **Token de acceso sin estado.** Cada petición trae su token: el filtro `JwtAuthFilter` lee la cabecera
+  `Authorization: Bearer <token>`, verifica la firma y la vigencia, y deja al usuario autenticado con su rol,
+  sin consultar la base. Las reglas de acceso están todas en `SeguridadConfig`.
 - **Dos tokens.** El de acceso dura 15 minutos y el de renovación 7 días. Ambos son JWT firmados con
   HS256 (HMAC con SHA-256) y llevan el correo (`sub`), el RUN, el rol, el tipo (`acceso` o `renovacion`)
-  y el vencimiento. El tipo impide usar uno en lugar del otro.
+  y el vencimiento. El tipo impide usar uno en lugar del otro. El de renovación lleva además el identificador
+  de su sesión (`sid`) y el suyo (`jti`).
+- **Sesión de renovación revocable.** Cada inicio de sesión crea una fila en `sesiones`. El token de
+  renovación sirve una sola vez: al canjearlo, la API cambia en esa fila el identificador del token vigente y
+  entrega uno nuevo. Si llega uno que ya se usó, alguien lo copió o lo reutiliza por error: la API borra la
+  sesión entera, con lo que también deja de servir el token más nuevo, y responde 401. `POST /auth/logout`
+  borra la sesión a petición del cliente. Los tokens de acceso ya emitidos no se revocan: valen hasta 15
+  minutos.
 - **401 frente a 403.** Sin token, o con un token alterado, vencido o del tipo equivocado, la API responde
   401, también en las rutas públicas. Con un rol sin permiso responde 403.
 - **Identidad desde el token.** La cuenta de una compra o de una consulta de boletas sale siempre del
   token, nunca del cuerpo ni de la URL: un cliente no puede hacerse pasar por otro.
 - **CORS.** La API solo acepta peticiones del navegador desde los orígenes del frontend
   (`http://localhost:5173` y `http://localhost:8081`), con los métodos GET, POST, PUT y DELETE y la
-  cabecera `Authorization`.
+  cabecera `Authorization`. Son los orígenes por defecto y se cambian con `APP_CORS_ORIGEN`; cualquier otro,
+  incluso `http://127.0.0.1:5173`, recibe 403.
 - **Contraseñas.** Se cifran con BCrypt y ninguna respuesta las incluye.
-- **En el frontend.** Los tokens se guardan en `sessionStorage`: recargar la página mantiene la sesión y
-  cerrar la pestaña la termina. Las rutas privadas de la interfaz (`RutaProtegida`) se ocultan según el
-  rol, pero quien decide es la API.
+- **En el frontend.** Los tokens se guardan en `sessionStorage`: recargar la página mantiene la sesión, cerrar
+  la pestaña la termina y no se comparten entre pestañas. Como el navegador no los manda solo (van en la
+  cabecera que arma `api.js`), no hace falta protección CSRF. El riesgo que se acepta es el de cualquier token
+  que JavaScript pueda leer: un XSS lo expondría. Lo reducen que React escapa lo que pinta, que el código no
+  usa `dangerouslySetInnerHTML` ni `innerHTML` y el límite de 15 minutos del token de acceso. Una cookie
+  `httpOnly` evitaría la lectura, pero exigiría proteger la API contra CSRF y configurar CORS con
+  credenciales. Las rutas privadas de la interfaz (`RutaProtegida`) se ocultan según el rol, pero quien decide
+  es la API.
 
 | Recurso | Invitado | Cliente | Logística | Administrador |
 |------------------------------|----------------|----------------|----------------|----------------------|
@@ -576,6 +634,7 @@ tiene una sola responsabilidad (Figura 2).
 |----------------------|------------------------------------|------------------------------------------|
 | Abrir la tienda (cualquier ruta) | `GET /productos`, `GET /categorias` y `GET /comunas`, en paralelo | Guarda el catálogo y las comunas en memoria. Si falla, muestra «No pudimos cargar la tienda» con un botón «Reintentar». |
 | Iniciar sesión | `POST /auth/login` y luego `GET /usuarios/me` | Guarda los tokens en `sessionStorage` y completa el nombre en el encabezado. Un 401 muestra «Correo o contrasena incorrectos.». |
+| Cerrar sesión | `POST /auth/logout` | Borra los tokens y los datos privados del navegador al instante y avisa a la API, sin esperar su respuesta, para que revoque la sesión. |
 | Después de iniciar sesión | `GET /boletas` y, si es administrador, `GET /usuarios`, en paralelo | Llena «Mis compras», «Órdenes», «Reportes» y «Usuarios». |
 | Registro | `POST /auth/registro` | El select «Comuna» usa las comunas ya cargadas. Confirma la cuenta creada o muestra el mensaje del servidor (por ejemplo, RUN repetido). |
 | Mi perfil | `GET /usuarios/me` y `PUT /usuarios/me` | Muestra y guarda los datos; refleja el nombre nuevo en la sesión. |
@@ -584,7 +643,7 @@ tiene una sola responsabilidad (Figura 2).
 | Panel › Categorías | `POST`, `PUT` o `DELETE /categorias…`, luego el catálogo | Igual que productos. |
 | Panel › Usuarios | `POST`, `PUT` o `DELETE /usuarios…`, luego `GET /boletas` y `GET /usuarios` | Igual que productos. |
 | Catálogo, ficha, carrito, asistente, órdenes, críticos y reportes | Ninguno propio | Leen la copia en memoria: navegar entre ellas no genera peticiones. |
-| Cualquier petición con el token vencido | `POST /auth/refresh` y se repite la petición | La vista sigue funcionando sin que el usuario lo note. |
+| Cualquier petición con el token vencido | `POST /auth/refresh` y se repite la petición | La vista sigue funcionando sin que el usuario lo note; guarda el token de renovación nuevo, porque el anterior ya no sirve. |
 
 ## 6.3 Flujo de datos de las operaciones principales
 
@@ -596,7 +655,8 @@ red. Si había una sesión guardada, pide también sus boletas.
 **Inicio de sesión.** `SesionProvider` envía el correo en minúsculas y la contraseña a `/auth/login`. Con
 los tokens guardados, pide `/usuarios/me`, porque el login no trae apellidos ni correo. Cuando cambia la
 cuenta, `DatosProvider` carga las boletas de esa cuenta y, para un administrador, los usuarios. Al cerrar
-sesión, descarta los datos privados.
+sesión, descarta los datos privados y llama a `POST /auth/logout` con el token de renovación, sin esperar su
+respuesta, para que la API revoque la sesión.
 
 **Compra.** El checkout envía a `POST /boletas` los datos del comprador, la entrega, el medio de pago y
 las líneas (`sku` y `cantidad`, con los SKU repetidos ya sumados). El servidor calcula todo y responde la
@@ -611,7 +671,9 @@ avisa a la interfaz. Si la rechaza, no cambia nada y muestra el mensaje del serv
 **Token vencido.** Si una petición responde 401 y hay sesión, `api.js` llama una vez a `/auth/refresh` y
 repite la petición con el token nuevo. Si varias peticiones fallan a la vez, comparten la misma
 renovación. Si no se puede renovar, cierra la sesión: un `GET` se repite sin token (así el catálogo sigue
-cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin aviso.
+cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin aviso. Cada renovación entrega un token
+de renovación nuevo y el anterior deja de servir: `api.js` guarda el nuevo y avisa a `SesionProvider`, que
+toma también el rol si cambió (un ascenso o una degradación se ven sin recargar la página).
 
 ## 6.4 Por qué el flujo de datos es eficiente
 
@@ -633,8 +695,9 @@ cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin 
   convierte en un resultado que la interfaz muestra tal cual, sin `try/catch` en cada página.
 - **Renovación transparente.** Un token vencido se renueva con una sola petición compartida, sin pedir
   al usuario que vuelva a iniciar sesión.
-- **Sin estado en el servidor.** La API no guarda sesiones: cada petición trae su token y se atiende por
-  separado, así que varias instancias de la API podrían atender al mismo usuario.
+- **Token de acceso sin estado.** Cada petición trae su token de acceso y se atiende por separado, sin
+  consultar la base, así que varias instancias de la API podrían atender al mismo usuario. Solo el login, la
+  renovación y el logout tocan la tabla `sesiones`.
 
 ## 6.5 Limitaciones conocidas del flujo
 
@@ -649,29 +712,35 @@ cargando), pero un `POST` no, para que una compra no pase a ser de invitado sin 
 
 ## 7.1 Pruebas automatizadas
 
-**Backend: 160 pruebas, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc; corrida
-del 29-11-2026). No usan MariaDB: las de servicio simulan los repositorios y las que arrancan la
-aplicación completa usan H2 en memoria.
+**Backend: 230 pruebas en 20 clases, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc;
+corrida del 29-11-2026). No usan MariaDB: las de servicio simulan los repositorios y las que arrancan la
+aplicación completa usan H2 en memoria. Lo que depende del motor (el aislamiento por instantánea de MariaDB,
+los `CHECK` y las claves foráneas reales) se comprobó a mano contra MariaDB 11.8 en la sección 7.2.
 
 | Clase | Pruebas | Qué comprueba |
 |---------------------------------|-----------:|-------------------------------------------------------|
-| `AuthControllerTest` | 8 | Login, registro y renovación por HTTP: 200, 201, 400, 401 y 409; el registro sin comuna da 400 y la respuesta no trae región |
+| `AuthControllerTest` | 10 | Login, registro, renovación y cierre de sesión por HTTP: 200, 201, 204, 400, 401 y 409; el registro sin comuna da 400 y el logout sin token también |
 | `BoletaControllerTest` | 11 | Compra de invitado y con cuenta, validaciones, sin stock, y que un cliente solo vea lo suyo |
-| `ProductoControllerTest` | 7 | Productos por HTTP: 201, 204, 400 por campo y por JSON mal formado, 404 y 409 |
+| `ProductoControllerTest` | 9 | Productos por HTTP: 201, 204, 400 por campo y por JSON mal formado, un SKU con caracteres que rompen la ruta, 404 y 409 |
 | `RutasVersionadasTest` | 8 | Cada recurso responde en `/api/v1` y la ruta sin versión ya no existe |
-| `ResponseEntityHandlerTest` | 6 | Cada excepción se convierte en su `ErrorResponse` |
-| `JwtServiceTest` | 10 | Tokens de acceso y renovación: tipo, vencimiento, firma HS256, firma alterada, otra clave |
+| `ResponseEntityHandlerTest` | 14 | Cada excepción se convierte en su `ErrorResponse`: 400, 404, 405 (con `Allow`), 406, 409 (también el choque de MariaDB), 415 y 500 sin filtrar el mensaje |
+| `JwtServiceTest` | 14 | Tokens de acceso y renovación: tipo, vencimiento, firma HS256, firma alterada, otra clave; el de renovación trae la sesión (`sid`) y su identificador (`jti`), y dos emitidos a la vez son distintos |
 | `SeguridadWebTest` | 16 | Las rutas con el filtro de seguridad real: 200, 401 y 403 según el rol; las comunas se ven sin sesión |
-| `AuthServiceTest` | 8 | Credenciales, mismo error para correo o contraseña, registro siempre Cliente, renovación |
-| `BoletaServiceTest` | 22 | Precio congelado con descuento, envío, IVA, stock, correlativo, transacción sin cambios si falla y comuna inexistente sin tocar el stock |
+| `AuthServiceTest` | 15 | Credenciales, mismo error para correo o contraseña, registro siempre Cliente, el login abre la sesión, renovación (rol actual, token vigente que cambia), reuso que cierra la sesión y logout |
+| `BoletaServiceTest` | 25 | Precio congelado con descuento, envío, IVA, stock, correlativo, líneas repetidas que desbordan, transacción sin cambios si falla y comuna inexistente sin tocar el stock |
+| `BoletaReintentoTest` | 3 | La compra se reintenta ante un choque transitorio (termina en 201 con el stock descontado una vez), responde 409 si el choque persiste y no reintenta una respuesta definitiva como «sin stock» |
 | `CategoriaServiceTest` | 9 | Código repetido, categoría con productos, y pasos del asistente que no se eliminan y se conservan al editar |
 | `ComunaServiceTest` | 4 | Lista de comunas, búsqueda por código y comuna inexistente (404) |
 | `ProductoServiceTest` | 7 | SKU repetido, categoría inexistente, el SKU no cambia al editar, producto con boletas |
 | `UsuarioServiceTest` | 23 | Contraseña cifrada y nunca en la respuesta, RUN, correo único, contraseña opcional al editar, propia cuenta, perfil y comuna inexistente |
-| `SwaggerTest` | 14 | Arranca la aplicación con H2: toda ruta documentada, un entero con decimales responde 400, las 78 comunas de la carga inicial, y el registro y la compra con comuna inexistente responden 404 |
+| `ConflictoDeConcurrenciaTest` | 5 | Reconoce el choque por instantánea de MariaDB, los bloqueos y las claves repetidas en toda la cadena de causas, y no confunde una respuesta definitiva |
+| `LimpiezaDeSesionesTest` | 2 | La tarea programada borra las sesiones vencidas y no lanza nada si choca con otra transacción |
+| `SesionesTest` | 11 | El ciclo de vida de la sesión por HTTP con la aplicación completa: renovar, reusar un token cierra la sesión, el logout (idempotente), sesiones independientes, una cuenta eliminada con sesión abierta y ocho renovaciones simultáneas con el mismo token, de las que solo gana una |
+| `EsquemaTest` | 13 | El esquema: claves foráneas de la medida de la columna que referencian, la sesión se borra en cascada con su cuenta, los `CHECK` rechazan valores fuera de rango y nombran la restricción, y los valores de borde sí se aceptan |
+| `SwaggerTest` | 24 | Arranca la aplicación con H2: toda ruta documentada, las 78 comunas de la carga inicial, 404 por comuna inexistente, 400 por enteros con decimales o que desbordan y por un SKU inválido, 405, 415 y 406 con el formato de la API, y el CORS por defecto (Docker y Vite sí; otros orígenes, aunque sean locales, no) |
 | `ValidadorRunTest` | 7 | Dígito verificador del RUN (módulo 11) |
 
-**Frontend: 857 pruebas en 90 archivos, todas en verde** (`cd frontend && npm run test:run`, Vitest y
+**Frontend: 881 pruebas en 90 archivos, todas en verde** (`cd frontend && npm run test:run`, Vitest y
 Testing Library; corrida del 29-11-2026). Las páginas se prueban contra `src/testing/apiFalsa.js`, un
 `fetch` simulado con los mismos endpoints, permisos y errores que el backend (401, 403, 409, stock,
 boletas por cuenta). Así cada prueba recorre el camino real de la integración: página, contexto, datos,
@@ -730,6 +799,36 @@ tabla `comunas` (API con H2 y la carga inicial). Las 38 peticiones respondieron 
 comprobó en MariaDB que la base rechaza borrar una comuna en uso (error 1451) y asignar una inexistente a un
 usuario (error 1452).
 
+Las filas 39 a 56 se ejecutaron también el 29-11-2026, esta vez contra el sistema completo en Docker
+(`docker compose up -d --build`, MariaDB 11.8.9) y sobre una base recién creada, para comprobar lo que H2 no
+reproduce: la concurrencia de MariaDB y sus restricciones. La columna «Obtenido» es la salida real de cada
+petición o consulta.
+
+| # | Prueba | Petición | Esperado | Obtenido |
+|-----:|-----------------|--------------------------|-----------------|----------------------------------|
+| 39 | Cada login abre una sesión | `POST /auth/login` (Cliente) y conteo de `sesiones` | 200 y una fila más | 200; las filas de `sesiones` pasaron de 4 a 5 |
+| 40 | Renovar entrega un token nuevo | `POST /auth/refresh` con el token del login | 200, token de renovación distinto y la misma sesión | 200; el `refreshToken` nuevo difiere del anterior y conserva el mismo `sid` |
+| 41 | Reusar un token ya canjeado | `POST /auth/refresh` con el token del login, otra vez | 401 | 401 «La sesion ya no es valida. Inicia sesion de nuevo.» |
+| 42 | El token nuevo también deja de servir | `POST /auth/refresh` con el token que entregó la fila 40 | 401, la sesión se cerró | 401 «La sesion ya no es valida. Inicia sesion de nuevo.» |
+| 43 | Cerrar sesión y sesiones independientes | Dos logins de Camila (a y b); `POST /auth/logout` (a); renovar con a y con b | 204, 401 y 200 | 204; 401 con a; 200 con b |
+| 44 | Logout idempotente | `POST /auth/logout` con el token ya revocado, con un texto cualquiera y sin cuerpo | 204, 204 y 400 | 204; 204; 400 «El token de renovacion es obligatorio.» |
+| 45 | Renovaciones simultáneas con el mismo token | 10 rondas de 10 `POST /auth/refresh` a la vez con el mismo token | Una sola 200 por ronda | En las 10 rondas: una 200 y nueve 401 |
+| 46 | Método no permitido | `DELETE /auth/login` | 405 con el formato de error de la API | 405 con `Content-Type: application/json`, `Allow: POST` y «Este metodo no esta permitido en la ruta. Metodos permitidos: POST.» |
+| 47 | Tipo de contenido no soportado | `POST /auth/login` con `Content-Type: text/plain` | 415 con el formato de error de la API | 415 «El tipo de contenido no esta soportado. Usa application/json.» |
+| 48 | Formato que la API no ofrece | `GET /productos` con `Accept: application/xml` | 406 con el formato de error de la API | 406 «La API solo responde application/json.» |
+| 49 | SKU con caracteres inválidos | `POST /productos` (Admin), SKU `A/B C` | 400 por campo | 400 con `errores.sku` «El SKU solo admite letras, numeros, guiones y guiones bajos.» |
+| 50 | Cantidades que desbordan | `POST /boletas` con dos líneas del mismo SKU de 2147483647 unidades | 400 y stock intacto | 400 «La cantidad total de PER-KB-MECH no puede superar 2147483647 unidades.»; el stock sigue en 25 |
+| 51 | Compras simultáneas en MariaDB | 12 `POST /boletas` a la vez, de 1 unidad de PER-KB-MECH cada una | Sin 500 y con el stock coherente | 12 respuestas 201 con 12 números de boleta distintos; el stock bajó de 25 a 13 y hay 12 boletas nuevas |
+| 52 | CORS por defecto | `OPTIONS /productos` con `Origin` de `localhost:8081`, `localhost:5173`, `127.0.0.1:5173` y `malo.com` | 200, 200, 403 y 403 | 200 con `Access-Control-Allow-Origin` igual al origen en los dos primeros; 403 sin cabeceras CORS en los otros |
+| 53 | `CHECK`: stock negativo | `UPDATE productos SET stock = -1` en MariaDB | La base lo rechaza | Error 4025 «CONSTRAINT `ck_productos_stock` failed for `ensamblame`.`productos`»; el stock sigue en 13 |
+| 54 | `CHECK`: descuento fuera de rango | `UPDATE productos SET descuento = 95` en MariaDB | La base lo rechaza | Error 4025 «CONSTRAINT `ck_productos_descuento` failed for `ensamblame`.`productos`» |
+| 55 | El rol nuevo se aplica al renovar | Ana (Cliente) inicia sesión; el Admin la pasa a `LOGISTICA` con `PUT /usuarios/{run}`; Ana renueva | 200 con el rol nuevo | 200; el claim `rol` de su token de acceso pasó de `CLIENTE` a `LOGISTICA`, y la respuesta trae `"rol": "LOGISTICA"` |
+| 56 | Eliminar una cuenta con sesión abierta | `DELETE /usuarios/{run}` (Admin) y luego renovar con el token de Ana | 204, la sesión se borra en cascada y la renovación da 401 | 204; las sesiones de Ana pasaron de 1 a 0; renovar da 401 «La sesion ya no es valida. Inicia sesion de nuevo.» |
+
+Las 56 peticiones respondieron lo esperado. Las siete restricciones `CHECK` que MariaDB informa son
+`ck_boletas_costo_envio`, `ck_detalles_boleta_cantidad`, `ck_detalles_boleta_precio_unitario`,
+`ck_productos_descuento`, `ck_productos_precio`, `ck_productos_stock` y `ck_productos_stock_critico`.
+
 ## 7.3 Verificación desde el frontend
 
 Las siguientes capturas muestran la interfaz junto a la pestaña «Red» de las herramientas de desarrollo
@@ -737,7 +836,7 @@ del navegador, con el sistema levantado en Docker sobre MariaDB.
 
 > **Pantallazo pendiente: `img/01-swagger.png`.** Swagger UI con los seis grupos de endpoints.
 
-*Figura 3. Swagger UI documenta los 24 endpoints de la versión 1.*
+*Figura 3. Swagger UI documenta los 25 endpoints de la versión 1.*
 
 > **Pantallazo pendiente: `img/02-catalogo.png`.** Catálogo con `GET /api/v1/productos` en 200.
 
@@ -805,21 +904,42 @@ ella (la última fila, con Docker). Cada flujo se comprobó en la interfaz y en 
 | Backend detenido | «No pudimos cargar la tienda»; «Reintentar» se recupera al volver la API |
 | Docker (`:8081` → `:8080`) | La web compilada llama a la API sin errores de CORS |
 
+El 29-11-2026 se repitieron los flujos de la sesión y del administrador logístico en Chrome, con el sistema
+completo en Docker (tienda en `:8081`, API en `:8080`, MariaDB), sobre la base recién creada:
+
+| Flujo | Resultado |
+|------------------------------|----------------------------------------------------------------------|
+| Catálogo con recarga completa | `/productos` pide `GET /productos`, `/categorias` y `/comunas` y responde 200 en las tres |
+| Compra de un cliente por la interfaz | Camila agrega una RAM, paga con la tarjeta de prueba y obtiene ORD-2026-0005 por $134.980 ($129.990 más $4.990 de envío). La boleta queda en MariaDB con su detalle y el carrito se vacía |
+| Cerrar sesión | Borra los tokens del navegador y la fila de la cuenta en `sesiones` (de 3 a 2 sesiones abiertas) |
+| Panel del administrador | Entra a `/admin`, ve el menú completo y las órdenes, incluidas las de la compra anterior |
+| Logística: menú y productos | El menú tiene solo Productos, Críticos, Órdenes y Mi perfil; los 9 productos salen sin botones para crear, editar ni eliminar |
+| Logística: críticos | Con el stock inicial dice «Ningún producto está en stock crítico»; después de bajar la caja NZXT al umbral con una compra de 3 unidades, lista ese producto con «Stock crítico» |
+| Logística: órdenes | Las boletas son de solo lectura; la de ORD-2026-0005 desglosa neto $113.429 e IVA $21.551 sobre $134.980 |
+| Logística: rutas restringidas | `/admin`, `/admin/usuarios`, `/admin/categorias`, `/admin/reportes`, crear y editar producto, nuevo usuario y `/mis-compras` muestran «Acceso denegado» |
+| Logística: Mi perfil | Cambiar la dirección muestra «Tus datos se guardaron correctamente.»; en MariaDB cambia la dirección y el tipo de usuario sigue siendo `LOGISTICA` |
+
 # 8. Conclusiones y limitaciones conocidas
 
 La API expone el CRUD de categorías, productos y usuarios, la compra y la consulta de boletas, la lista de
-comunas y la autenticación, todo versionado en `/api/v1` y documentado en Swagger. El frontend la consume a través de
+comunas y la autenticación con sesión revocable, todo versionado en `/api/v1` y documentado en Swagger. El frontend la consume a través de
 una sola capa de servicios que agrega el token, renueva la sesión y convierte los errores, y guarda los
-datos en memoria para que la navegación no dependa de la red. Las 160 pruebas del backend, las 857 del
-frontend y las 38 peticiones de la sección 7.2 confirman que la comunicación funciona, incluidos los
+datos en memoria para que la navegación no dependa de la red. Las 230 pruebas del backend, las 881 del
+frontend y las 56 peticiones de la sección 7.2 confirman que la comunicación funciona, incluidos los
 casos de error.
 
 Limitaciones conocidas:
 
-- Los tokens no se pueden revocar: un token de renovación robado sirve hasta que vence (7 días).
+- El token de acceso no se puede revocar: tras un logout, un cambio de rol o la eliminación de la cuenta sigue
+  valiendo para el filtro de seguridad hasta que vence (15 minutos), porque la API solo comprueba su firma y su
+  vigencia. El token de renovación sí se revoca: se rota en cada uso, reutilizar uno cierra la sesión y el
+  logout la borra.
+- La rotación del token de renovación es estricta, sin margen de gracia: dos peticiones que canjean el mismo
+  token (por ejemplo, una pestaña duplicada, que copia la sesión) cierran la sesión de las dos.
 - No hay límite de intentos de inicio de sesión.
 - Un cambio de rol se aplica cuando el usuario renueva su token, no al instante.
 - Las tablas las crea JPA en cada arranque (`ddl-auto: create-drop`), sin migraciones versionadas: es un entorno
   de pruebas y los datos, incluidas las compras de una demo, se pierden al detener la API.
-- El correlativo de la boleta se calcula leyendo la última del año: dos compras simultáneas podrían pedir
-  el mismo número. La base rechaza la segunda, que responde 409 sin cambiar nada.
+- El correlativo de la boleta se calcula leyendo la última del año: dos compras simultáneas pueden pedir el
+  mismo número. La base rechaza la segunda y la API repite la compra (hasta 5 veces), así que en la prueba 51
+  las 12 compras simultáneas terminaron bien; si el choque persistiera, respondería 409 sin cambiar nada.
