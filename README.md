@@ -3,7 +3,7 @@
 Tienda online de componentes de PC con asistente de armado guiado por compatibilidad.
 Frontend React + Vite que consume una API REST Spring Boot con MariaDB (sección 11).
 Duoc UC · DSY1104 Desarrollo Fullstack II · Evaluación 3.
-ERS rev. 4.0 (22-11-2026), Daniel Muñoz. La versión formal IEEE 830 (`ERS - Ensambla.me.docx`, en la raíz) es
+ERS rev. 4.1 (29-11-2026), Daniel Muñoz. La versión formal IEEE 830 (`ERS - Ensambla.me.docx`, en la raíz) es
 un entregable aparte (sección 12.1).
 
 ## Índice
@@ -539,7 +539,7 @@ invitado se agrupa por correo); inventario valorizado a precio de lista y produc
 ## 7. Requisitos no funcionales
 
 **RNF-01 Rendimiento** · `vite.config.js`, `main.jsx`: cada vista carga en < 2 s con `npm run dev` o
-`preview`; el empaquetado pesa 437 kB de JS (127 kB comprimido) y 242 kB de CSS (34 kB). Las únicas
+`preview`; el empaquetado pesa 439 kB de JS (127 kB comprimido) y 242 kB de CSS (34 kB). Las únicas
 peticiones a otro origen son las de la API (`VITE_API_URL`, autorizadas por CORS): el catálogo se pide una
 vez al abrir la app y cambiar de vista no recarga la página.
 
@@ -968,10 +968,9 @@ demasiado largo o un precio que no cabe en `decimal(12,2)` responde 400 y no 409
 
 Evaluación Parcial N° 3 (DSY1104, 40 % de la nota final): integrar un backend Spring Boot con la base
 de datos, exponer una API REST documentada en Swagger, asegurarla con roles y JWT, y conectarla con el
-frontend. Todo el código está hecho (tabla 12.2). Los documentos de la sección 12.1 están generados, pero hay que
-regenerarlos con los últimos cambios de la API (25 endpoints y la tabla `sesiones`); además faltan sus pantallazos a mano
-(lista «Antes de entregar» en 12.1). Este apartado
-resume cómo se cumple cada indicador; la sección 11 describe la API en detalle.
+frontend. Todo el código está hecho (tabla 12.2). Los documentos de la sección 12.1 se regeneraron el 29-11-2026 con la API
+de hoy (25 endpoints y la tabla `sesiones`); faltan solo dos pantallazos que se toman a mano (lista «Antes de entregar» en 12.1).
+Este apartado resume cómo se cumple cada indicador; la sección 11 describe la API en detalle.
 
 ### 12.1 Entregables y presentación
 
@@ -990,25 +989,27 @@ cómo).
 
 | Documento | Carpeta y comando | Estado |
 |---|---|---|
-| ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.0; aún describe las regiones (la base ya no las tiene) y falta la sesión revocable: hay que ponerlo al día |
-| APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Generado con 24 endpoints: hay que regenerarlo (son 25, con `POST /auth/logout`); faltan los 11 pantallazos de `PANTALLAZOS.md` |
-| Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Generada con 24 endpoints sobre la plantilla del curso: hay que regenerarla (son 25) |
-| Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Generado con 42 capturas automáticas; dice 23 endpoints (son 25), ocho capturas siguen mostrando «Región» y las del login el texto anterior; falta el pantallazo de Docker de `PANTALLAZOS.md` |
+| ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.1 (29-11-2026): comuna como tabla y sin regiones, sesión revocable, cifras de pruebas, y modelos lógico y físico nuevos (`entregables/ers/modelo-logico.svg`). Se edita a mano: no tiene generador |
+| APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Versión 1.1 (29-11-2026), con los 25 endpoints, la tabla `sesiones`, la rotación del token y las pruebas ejecutadas contra MariaDB. Faltan los 11 pantallazos del panel «Red» de `PANTALLAZOS.md` (el documento los muestra como «Pantallazo pendiente») |
+| Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Versión 1.1 (29-11-2026), sobre la plantilla del curso, con los 25 endpoints (incluye `POST /auth/logout`) |
+| Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Versión 1.1 (29-11-2026), con las 42 capturas automáticas tomadas de nuevo (sin regiones) y 25 endpoints. Falta el pantallazo de la terminal de Docker (`img/01-docker.png`), que se toma a mano |
 | Proyectos comprimidos | `entregables/comprimir.sh`, deja los `.zip` en `entregables/comprimidos/` | Se arman desde el último commit, así que se vuelven a armar al final: `ensamblame-frontend.zip` y `ensamblame-backend.zip` (con `database/`) |
 
 **Antes de entregar** (nada de esto es código; el docente ya permite MariaDB y un único repositorio):
-1. Regenerar el ERS, el Documento de APIs, el de APIs e Integración y el manual con los 25 endpoints y la tabla `sesiones`, y volver a
-   tomar las capturas desactualizadas del manual (requiere Playwright, `PANTALLAZOS.md`).
-2. Volver a armar los `.zip` con `entregables/comprimir.sh` después del último commit.
+1. Tomar a mano los 11 pantallazos del panel «Red» del Documento APIs e Integración (`entregables/integracion/PANTALLAZOS.md`) y volver a
+   correr su `./generar.sh`.
+2. Tomar `entregables/manual/img/01-docker.png` (terminal con `docker compose up -d --build` terminado) y volver a correr el `./generar.sh` del manual.
+3. Si el código o un documento cambia después, volver a armar los `.zip` con `entregables/comprimir.sh` tras el último commit (los `.zip` y la carpeta
+   `salida/` de cada documento no se versionan).
 
 ### 12.2 Estado frente a la rúbrica
 
 | Indicador | Peso | Hoy | Falta |
 |---|---:|---|---|
 | IE3.1.1 Backend y base de datos | 8 % | CRUD de categorías, productos y usuarios, y boletas con detalle y compra transaccional (sección 12.3), sobre MariaDB 11.8 (justificada en la sección 9) con restricciones `CHECK` y claves foráneas de la medida de su padre | Nada pendiente (el docente permite MariaDB) |
-| IE3.2.1 API REST y Swagger | 8 % | 25 operaciones CRUD, de boletas y de auth, versionadas en `/api/v1/...` y documentadas en Swagger UI (12.6); todo error responde con `ErrorResponse` | Nada pendiente en el código; el Documento de APIs (12.1) se regenera con las 25 |
+| IE3.2.1 API REST y Swagger | 8 % | 25 operaciones CRUD, de boletas y de auth, versionadas en `/api/v1/...` y documentadas en Swagger UI (12.6); todo error responde con `ErrorResponse` | Nada pendiente: el Documento de APIs (12.1) ya trae las 25 |
 | IE3.3.1 Autenticación JWT y roles | 6 % | Login, registro y logout, JWT de acceso (15 min) y de renovación (7 días, de un solo uso: reutilizarlo cierra la sesión), filtro de seguridad y permisos por rol (12.5) | Nada pendiente en el backend |
-| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): hay que regenerarlo (25 endpoints) y faltan sus pantallazos |
+| IE3.2.2 Integración backend-frontend | 6 % | `fetch` desde React con `src/services/` para catálogo, usuarios, boletas, registro, login y compra (12.8) | El código está completo. El indicador evalúa la justificación de la integración, que se entrega en el Documento APIs e Integración (12.1): ya está regenerado (25 endpoints); faltan sus 11 pantallazos del panel «Red» |
 | IE3.3.2 Sesión en el frontend | 6 % | Tokens JWT en `sessionStorage`; recargar mantiene la sesión, el token se renueva solo, el rol nuevo se refleja sin recargar y «Cerrar sesión» la revoca en la API (12.8) | Nada pendiente (el razonamiento de seguridad está en 12.8) |
 | IE3.3.3 Restricciones en el frontend | 6 % | `RutaProtegida` según el rol de la sesión (el del token) y la API vuelve a comprobarlo (12.8) | Nada pendiente |
 
@@ -1309,7 +1310,8 @@ Revisión del backend, del frontend y de la base contra el Anexo 1 y la rúbrica
 | 6d | CORS por defecto: solo 5173, así que la tienda en Docker (8081) recibía 403 con la API levantada con `mvn spring-boot:run` | Baja | Origen 8081 en el valor por defecto | `53ac587` |
 | 6e | El rol de la interfaz no se actualizaba al renovar el token | Baja | `EVENTO_SESION_RENOVADA` (12.8) | `a3a02c5` |
 
-Hoy hay 230 pruebas del backend y 881 del frontend. También se corrigió el README: la justificación de MariaDB (9), el reintento de conexión
+Hoy hay 230 pruebas del backend y 881 del frontend. Los cuatro documentos de la sección 12.1 se regeneraron con estas correcciones; al hacerlo también
+se enmendó que el ERS y el manual dijeran que los datos persisten entre arranques (la API recrea las tablas en cada arranque). También se corrigió el README: la justificación de MariaDB (9), el reintento de conexión
 a la base (11.2: lo hace Docker, no Spring), el nombre «Vendedor» en 3.3, el título de la sección 4, el razonamiento de seguridad de la
 sesión y de comunicación eficiente (12.8), RNF-07 y el estado de la rúbrica (12.2).
 
