@@ -21,8 +21,8 @@ PLANTILLA = CARPETA / "plantilla-anexo3.xlsx"
 SALIDA = CARPETA / "salida" / "Documentacion de APIs - Ensambla.me.xlsx"
 
 TITULO = "Documentación de API - Ensambla.me"
-VERSION = "Versión 1.0"
-FECHA = "Fecha: 22/11/2026"
+VERSION = "Versión 1.1"
+FECHA = "Fecha: 29/11/2026"
 URL_API = "http://localhost:8080/api"
 URL_SWAGGER = "http://localhost:8080/swagger-ui.html"
 
@@ -40,8 +40,8 @@ ENDPOINTS = [
      '{"correo": "camila@gmail.com", "contrasena": "cliente123"}',
      "200: Tokens y datos de la sesión, 400: Datos inválidos, 401: Correo o contraseña incorrectos",
      "Pública", "No", "N/A",
-     "Token de acceso de 15 minutos y de renovación de 7 días. El error es el mismo si falla el correo o la "
-     "contraseña."),
+     "Token de acceso de 15 minutos y de renovación de 7 días. Cada inicio de sesión abre una sesión propia en "
+     "el servidor. El error es el mismo si falla el correo o la contraseña."),
     ("POST", "/v1/auth/registro", "Registra una cuenta de cliente",
      '{"run": "187654327", "nombre": "Valentina", "apellidos": "Rojas Soto", "correo": "valentina@gmail.com", '
      '"contrasena": "clave1234", "fechaNacimiento": "2000-05-14", "comuna": "providencia", '
@@ -50,11 +50,19 @@ ENDPOINTS = [
      "Pública", "No", "N/A",
      "Siempre crea el rol CLIENTE. Valida el dígito verificador del RUN, el dominio del correo y la contraseña "
      "de 4 a 10 caracteres. La comuna es uno de los códigos de GET /v1/comunas; no se guarda región."),
-    ("POST", "/v1/auth/refresh", "Renueva los tokens",
+    ("POST", "/v1/auth/refresh", "Renueva los tokens (cada token de renovación sirve una sola vez)",
      '{"refreshToken": "eyJhbGciOiJIUzI1NiJ9..."}',
-     "200: Tokens nuevos, 400: Falta el token, 401: Token inválido, vencido o que no es de renovación",
+     "200: Tokens nuevos, 400: Falta el token, 401: Token inválido, vencido, que no es de renovación, ya usado "
+     "o de una sesión cerrada",
      "Pública", "No", "N/A",
-     "El rol se vuelve a leer de la base. El frontend lo llama solo cuando una petición responde 401."),
+     "Hay que guardar el token de renovación que llega en la respuesta. Presentar uno ya usado cierra la sesión "
+     "entera. El rol se vuelve a leer de la base. El frontend lo llama solo cuando una petición responde 401."),
+    ("POST", "/v1/auth/logout", "Cierra la sesión: revoca el token de renovación",
+     '{"refreshToken": "eyJhbGciOiJIUzI1NiJ9..."}',
+     "204: Sesión cerrada, 400: Falta el token",
+     "Pública", "No", "N/A",
+     "Responde 204 aunque el token ya no sirviera. El token de acceso en curso sigue valiendo hasta que vence "
+     "(15 minutos). El frontend lo llama al pulsar «Cerrar sesión»."),
     # Categorias
     ("GET", "/v1/categorias", "Lista las categorías", "N/A",
      "200: Éxito", "Pública", "No", "N/A",
@@ -188,7 +196,7 @@ def main():
         hoja.getColumns().getByIndex(9).Width = 2900
         hoja.getRows().getByIndex(FILA_ENCABEZADO - 1).OptimalHeight = True
 
-        # Cada fila copia el formato de la primera fila de ejemplo y despues recibe sus datos. Los 24
+        # Cada fila copia el formato de la primera fila de ejemplo y despues recibe sus datos. Los 25
         # endpoints cubren las 11 filas de ejemplo de la plantilla, asi que no queda ninguna.
         modelo = hoja.getCellRangeByName(f"D{FILA_MODELO}:L{FILA_MODELO}").getRangeAddress()
         inicio = FILA_MODELO - 1  # indice de fila (0 = fila 1)
