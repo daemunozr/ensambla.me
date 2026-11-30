@@ -8,9 +8,11 @@ lang: es-CL
 
 **Título:** Manual de usuario de la tienda y del panel de administración
 
-**Versión del Documento:** 1.0
+**Versión del Documento:** 1.1
 
 **Fecha de Creación:** 22/11/2026
+
+**Última actualización:** 29/11/2026
 
 **Autor:** Daniel Muñoz
 
@@ -117,8 +119,9 @@ desarrollar sin Docker, como explica el README del repositorio (secciones 1 y 11
 > **Pantallazo pendiente: `img/01-docker.png`.** Terminal con `docker compose up -d --build` terminado y
 > `docker compose ps` con los tres servicios en estado `healthy`.
 
-*Nota: los tres contenedores quedan en segundo plano. Se detienen con `docker compose down`, que conserva
-los datos; `docker compose down -v` además borra la base de datos.*
+*Nota: los tres contenedores quedan en segundo plano. Se detienen con `docker compose down`. Es un entorno de
+pruebas: al detenerse, la API elimina las tablas y en cada arranque las crea de nuevo con los datos de ejemplo, así
+que las cuentas y compras que hagas no se conservan; `docker compose down -v` además borra el volumen de la base.*
 
 4. **Abrir la tienda.** En el navegador, entra a `http://localhost:8081` (Figura 2).
 
@@ -141,13 +144,14 @@ espera unos segundos y pulsa «Reintentar». Ruta `/`.*
 
 ![](img/03-swagger.png){width=85%}
 
-*Nota: lista los 23 endpoints agrupados en Autenticación, Boletas, Categorías, Productos y Usuarios. Para
-probar uno privado se inicia sesión con `POST /api/v1/auth/login` y se pega el token en «Authorize».*
+*Nota: la captura muestra el comienzo de la lista, que tiene 25 endpoints agrupados en Autenticación, Boletas,
+Categorías, Comunas, Productos y Usuarios. Para probar uno privado se inicia sesión con `POST /api/v1/auth/login` y
+se pega el token en «Authorize».*
 
 ## 3.2 Configuración inicial
 
-**Datos de ejemplo.** La primera vez que arranca, la API crea las tablas y carga 9 categorías, 9 productos,
-3 boletas y estas cuentas, una por rol:
+**Datos de ejemplo.** En cada arranque, la API crea las tablas y carga 9 categorías, 9 productos, 3 boletas y estas
+cuentas, una por rol:
 
 | Rol | Correo | Contraseña |
 |---|---|---|
@@ -240,8 +244,9 @@ página que lo exigía, vuelves a esa página.
 *Nota: el mensaje es el mismo si falla el correo o la contraseña, para no revelar qué cuentas existen.*
 
 La sesión se mantiene al recargar la página y termina al pulsar «Cerrar sesion» o al cerrar la pestaña.
-Mientras está abierta, el sistema la renueva solo, sin volver a pedir la contraseña. El carrito no depende de la sesión: se conserva en
-el navegador aunque la cierres.
+Mientras está abierta, el sistema la renueva solo, sin volver a pedir la contraseña. «Cerrar sesion» también la
+cierra en el servidor: los datos de acceso que quedaban en el navegador dejan de servir. El carrito no depende de la
+sesión: se conserva en el navegador aunque la cierres.
 
 ## 4.3 Interfaz de usuario inicial
 
@@ -716,7 +721,7 @@ carrito.
 |---|---|---|
 | «No pudimos cargar la tienda» | La tienda no logra comunicarse con la API. | Esperar unos segundos y pulsar «Reintentar». Si sigue, revisar con `docker compose ps` que los tres servicios estén en marcha. |
 | «Correo o contrasena incorrectos.» | El correo o la contraseña no coinciden. | Revisar los datos; las cuentas de ejemplo están en la sección 3.2. |
-| «Tu sesion no es valida o vencio. Inicia sesion de nuevo.» | La sesión expiró y no se pudo renovar (por ejemplo, porque la cuenta se eliminó). | Volver a iniciar sesión. |
+| «Tu sesion no es valida o vencio. Inicia sesion de nuevo.» | La sesión expiró y no se pudo renovar (por ejemplo, porque la cuenta se eliminó o porque otra pestaña con la misma sesión ya la renovó: el servidor la cierra por seguridad). | Volver a iniciar sesión. |
 | «Acceso denegado» | El rol de la cuenta no tiene permiso para esa sección. | Pulsar «Ir a donde si tienes acceso». |
 | «Sin stock suficiente: …» | Mientras se pagaba, otro cliente compró las últimas unidades. | Revisar el carrito, que se ajusta al stock disponible, y volver a pagar. |
 | «No se puede eliminar el producto …: figura en boletas.» | El producto está en alguna compra y la boleta necesita su detalle. | Dejarlo con stock 0 si ya no se vende. |
