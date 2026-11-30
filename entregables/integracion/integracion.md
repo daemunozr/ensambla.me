@@ -832,9 +832,10 @@ Las 56 peticiones respondieron lo esperado. Las siete restricciones `CHECK` que 
 ## 7.3 Verificación desde el frontend
 
 Las siguientes capturas muestran la interfaz junto a la pestaña «Red» de las herramientas de desarrollo
-del navegador, con el sistema levantado en Docker sobre MariaDB.
+del navegador, con el sistema levantado en Docker sobre MariaDB. Las excepciones son la primera, que es solo de
+Swagger UI, y la última, que es la consola de MariaDB.
 
-![Figura 3. Swagger UI documenta los 25 endpoints de la versión 1; la captura muestra el grupo Usuarios y los esquemas, y a la derecha las peticiones que hizo la prueba.](img/01-swagger.png){width=100%}
+![Figura 3. Swagger UI documenta los 25 endpoints de la versión 1, en seis grupos: Autenticación (4), Boletas (3), Categorías (5), Comunas (1), Productos (5) y Usuarios (7).](img/01-swagger.png){width=75%}
 
 ![Figura 4. Al abrir la tienda, el frontend pide productos, categorías y comunas y muestra el catálogo.](img/02-catalogo.png){width=100%}
 
