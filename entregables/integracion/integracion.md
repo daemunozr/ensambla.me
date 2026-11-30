@@ -712,7 +712,7 @@ toma también el rol si cambió (un ascenso o una degradación se ven sin recarg
 
 ## 7.1 Pruebas automatizadas
 
-**Backend: 230 pruebas en 20 clases, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc;
+**Backend: 232 pruebas en 20 clases, todas en verde** (`cd backend && mvn test`, JUnit 5, Mockito y MockMvc;
 corrida del 29-11-2026). No usan MariaDB: las de servicio simulan los repositorios y las que arrancan la
 aplicación completa usan H2 en memoria. Lo que depende del motor (el aislamiento por instantánea de MariaDB,
 los `CHECK` y las claves foráneas reales) se comprobó a mano contra MariaDB 11.8 en la sección 7.2.
@@ -737,7 +737,7 @@ los `CHECK` y las claves foráneas reales) se comprobó a mano contra MariaDB 11
 | `LimpiezaDeSesionesTest` | 2 | La tarea programada borra las sesiones vencidas y no lanza nada si choca con otra transacción |
 | `SesionesTest` | 11 | El ciclo de vida de la sesión por HTTP con la aplicación completa: renovar, reusar un token cierra la sesión, el logout (idempotente), sesiones independientes, una cuenta eliminada con sesión abierta y ocho renovaciones simultáneas con el mismo token, de las que solo gana una |
 | `EsquemaTest` | 13 | El esquema: claves foráneas de la medida de la columna que referencian, la sesión se borra en cascada con su cuenta, los `CHECK` rechazan valores fuera de rango y nombran la restricción, y los valores de borde sí se aceptan |
-| `SwaggerTest` | 24 | Arranca la aplicación con H2: toda ruta documentada, las 78 comunas de la carga inicial, 404 por comuna inexistente, 400 por enteros con decimales o que desbordan y por un SKU inválido, 405, 415 y 406 con el formato de la API, y el CORS por defecto (Docker y Vite sí; otros orígenes, aunque sean locales, no) |
+| `SwaggerTest` | 26 | Arranca la aplicación con H2: toda ruta documentada, el 403 declarado solo donde un Logística o un Cliente reales lo reciben, las 78 comunas de la carga inicial, 404 por comuna inexistente, 400 por enteros con decimales o que desbordan y por un SKU inválido, 405, 415 y 406 con el formato de la API, y el CORS por defecto (Docker y Vite sí; otros orígenes, aunque sean locales, no) |
 | `ValidadorRunTest` | 7 | Dígito verificador del RUN (módulo 11) |
 
 **Frontend: 881 pruebas en 90 archivos, todas en verde** (`cd frontend && npm run test:run`, Vitest y
@@ -897,7 +897,7 @@ completo en Docker (tienda en `:8081`, API en `:8080`, MariaDB), sobre la base r
 La API expone el CRUD de categorías, productos y usuarios, la compra y la consulta de boletas, la lista de
 comunas y la autenticación con sesión revocable, todo versionado en `/api/v1` y documentado en Swagger. El frontend la consume a través de
 una sola capa de servicios que agrega el token, renueva la sesión y convierte los errores, y guarda los
-datos en memoria para que la navegación no dependa de la red. Las 230 pruebas del backend, las 881 del
+datos en memoria para que la navegación no dependa de la red. Las 232 pruebas del backend, las 881 del
 frontend y las 56 peticiones de la sección 7.2 confirman que la comunicación funciona, incluidos los
 casos de error.
 
