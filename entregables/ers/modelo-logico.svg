@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2016" height="1400" viewBox="0 0 2016 1400" font-family="Liberation Sans, Arial, sans-serif">
+  <!-- Modelo logico del ERS (notacion de pata de gallo): el del Anexo 1 mas COMUNA, ROL, SESION, COMPATIBILIDAD, ARMADO e
+       ITEM_CARRITO. No hay REGION: la comuna es una tabla. Es la figura del apartado «Requisitos logicos de la informacion
+       almacenada» del ERS; el PNG se exporta con inkscape a 2352 px de ancho. -->
+  <rect width="2016" height="1400" fill="#ffffff"/>
+  <polyline points="282,184 282,471 544,471" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="686,184 686,398" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="1080,184 1080,471 828,471" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="686,544 686,848 424,848" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="140,111 80,111 80,848 140,848" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="282,921 282,1203" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="1178,848 857,848 857,1276 424,1276" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="1320,544 1320,775" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="1320,921 1320,1203" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="1462,848 1585,848 1585,1276 1684,1276" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <polyline points="1826,921 1826,1203" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <rect x="140" y="38" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="282" y="121" font-size="28" fill="#111111" text-anchor="middle">COMUNA</text>
+  <rect x="544" y="38" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="686" y="121" font-size="28" fill="#111111" text-anchor="middle">SESION</text>
+  <rect x="938" y="38" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="1080" y="121" font-size="28" fill="#111111" text-anchor="middle">ROL</text>
+  <rect x="544" y="398" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="686" y="481" font-size="28" fill="#111111" text-anchor="middle">USUARIO</text>
+  <rect x="1178" y="398" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="1320" y="481" font-size="28" fill="#111111" text-anchor="middle">CATEGORIA</text>
+  <rect x="140" y="775" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="282" y="858" font-size="28" fill="#111111" text-anchor="middle">ORDEN</text>
+  <rect x="1178" y="775" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="1320" y="858" font-size="28" fill="#111111" text-anchor="middle">PRODUCTO</text>
+  <rect x="1684" y="775" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="1826" y="858" font-size="28" fill="#111111" text-anchor="middle">ARMADO</text>
+  <rect x="140" y="1203" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="282" y="1286" font-size="28" fill="#111111" text-anchor="middle">ITEM_ORDEN</text>
+  <rect x="1178" y="1203" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="1320" y="1286" font-size="28" fill="#111111" text-anchor="middle">COMPATIBILIDAD</text>
+  <rect x="1684" y="1203" width="284" height="146" fill="#eeeeee" stroke="#8a8a8a" stroke-width="3"/>
+  <text x="1826" y="1286" font-size="28" fill="#111111" text-anchor="middle">ITEM_CARRITO</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="295.0" y1="198.0" x2="269.0" y2="198.0"/><line x1="295.0" y1="209.0" x2="269.0" y2="209.0"/><line x1="514.0" y1="471.0" x2="544.0" y2="457.0"/><line x1="514.0" y1="471.0" x2="544.0" y2="485.0"/><line x1="514.0" y1="471.0" x2="544.0" y2="471.0"/><circle cx="504.0" cy="471.0" r="7" fill="#ffffff"/></g>
+  <rect x="235" y="311" width="94" height="30" fill="#ffffff"/>
+  <text x="282" y="334" font-size="24" fill="#111111" text-anchor="middle">reside</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="686.0" y1="214.0" x2="672.0" y2="184.0"/><line x1="686.0" y1="214.0" x2="700.0" y2="184.0"/><line x1="686.0" y1="214.0" x2="686.0" y2="184.0"/><circle cx="686.0" cy="224.0" r="7" fill="#ffffff"/><line x1="673.0" y1="384.0" x2="699.0" y2="384.0"/><line x1="673.0" y1="373.0" x2="699.0" y2="373.0"/></g>
+  <rect x="639" y="272" width="94" height="30" fill="#ffffff"/>
+  <text x="686" y="295" font-size="24" fill="#111111" text-anchor="middle">inicia</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="1093.0" y1="198.0" x2="1067.0" y2="198.0"/><line x1="1093.0" y1="209.0" x2="1067.0" y2="209.0"/><line x1="858.0" y1="471.0" x2="828.0" y2="485.0"/><line x1="858.0" y1="471.0" x2="828.0" y2="457.0"/><line x1="858.0" y1="471.0" x2="828.0" y2="471.0"/><circle cx="868.0" cy="471.0" r="7" fill="#ffffff"/></g>
+  <rect x="1027" y="311" width="107" height="30" fill="#ffffff"/>
+  <text x="1080" y="334" font-size="24" fill="#111111" text-anchor="middle">perfila</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="699.0" y1="556.0" x2="673.0" y2="556.0"/><circle cx="686.0" cy="571.0" r="7" fill="#ffffff"/><line x1="454.0" y1="848.0" x2="424.0" y2="862.0"/><line x1="454.0" y1="848.0" x2="424.0" y2="834.0"/><line x1="454.0" y1="848.0" x2="424.0" y2="848.0"/><circle cx="464.0" cy="848.0" r="7" fill="#ffffff"/></g>
+  <rect x="633" y="681" width="107" height="30" fill="#ffffff"/>
+  <text x="686" y="704" font-size="24" fill="#111111" text-anchor="middle">realiza</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="126.0" y1="124.0" x2="126.0" y2="98.0"/><line x1="115.0" y1="124.0" x2="115.0" y2="98.0"/><line x1="110.0" y1="848.0" x2="140.0" y2="834.0"/><line x1="110.0" y1="848.0" x2="140.0" y2="862.0"/><line x1="110.0" y1="848.0" x2="140.0" y2="848.0"/><circle cx="100.0" cy="848.0" r="7" fill="#ffffff"/></g>
+  <rect x="20" y="461" width="120" height="30" fill="#ffffff"/>
+  <text x="80" y="484" font-size="24" fill="#111111" text-anchor="middle">despacho</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="295.0" y1="935.0" x2="269.0" y2="935.0"/><line x1="295.0" y1="946.0" x2="269.0" y2="946.0"/><line x1="282.0" y1="1173.0" x2="296.0" y2="1203.0"/><line x1="282.0" y1="1173.0" x2="268.0" y2="1203.0"/><line x1="282.0" y1="1173.0" x2="282.0" y2="1203.0"/><line x1="269.0" y1="1163.0" x2="295.0" y2="1163.0"/></g>
+  <rect x="229" y="1043" width="107" height="30" fill="#ffffff"/>
+  <text x="282" y="1066" font-size="24" fill="#111111" text-anchor="middle">detalla</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="1164.0" y1="861.0" x2="1164.0" y2="835.0"/><line x1="1153.0" y1="861.0" x2="1153.0" y2="835.0"/><line x1="454.0" y1="1276.0" x2="424.0" y2="1290.0"/><line x1="454.0" y1="1276.0" x2="424.0" y2="1262.0"/><line x1="454.0" y1="1276.0" x2="424.0" y2="1276.0"/><circle cx="464.0" cy="1276.0" r="7" fill="#ffffff"/></g>
+  <rect x="810" y="1043" width="94" height="30" fill="#ffffff"/>
+  <text x="857" y="1066" font-size="24" fill="#111111" text-anchor="middle">figura</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="1333.0" y1="558.0" x2="1307.0" y2="558.0"/><line x1="1333.0" y1="569.0" x2="1307.0" y2="569.0"/><line x1="1320.0" y1="745.0" x2="1334.0" y2="775.0"/><line x1="1320.0" y1="745.0" x2="1306.0" y2="775.0"/><line x1="1320.0" y1="745.0" x2="1320.0" y2="775.0"/><circle cx="1320.0" cy="735.0" r="7" fill="#ffffff"/></g>
+  <rect x="1254" y="641" width="133" height="30" fill="#ffffff"/>
+  <text x="1320" y="664" font-size="24" fill="#111111" text-anchor="middle">clasifica</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="1333.0" y1="935.0" x2="1307.0" y2="935.0"/><line x1="1333.0" y1="946.0" x2="1307.0" y2="946.0"/><line x1="1320.0" y1="1173.0" x2="1334.0" y2="1203.0"/><line x1="1320.0" y1="1173.0" x2="1306.0" y2="1203.0"/><line x1="1320.0" y1="1173.0" x2="1320.0" y2="1203.0"/><circle cx="1320.0" cy="1163.0" r="7" fill="#ffffff"/></g>
+  <rect x="1273" y="1043" width="94" height="30" fill="#ffffff"/>
+  <text x="1320" y="1066" font-size="24" fill="#111111" text-anchor="middle">admite</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="1476.0" y1="835.0" x2="1476.0" y2="861.0"/><line x1="1487.0" y1="835.0" x2="1487.0" y2="861.0"/><line x1="1654.0" y1="1276.0" x2="1684.0" y2="1262.0"/><line x1="1654.0" y1="1276.0" x2="1684.0" y2="1290.0"/><line x1="1654.0" y1="1276.0" x2="1684.0" y2="1276.0"/><circle cx="1644.0" cy="1276.0" r="7" fill="#ffffff"/></g>
+  <rect x="1538" y="1043" width="94" height="30" fill="#ffffff"/>
+  <text x="1585" y="1066" font-size="24" fill="#111111" text-anchor="middle">figura</text>
+  <g stroke="#4d4d4d" stroke-width="3" fill="none"><line x1="1839.0" y1="935.0" x2="1813.0" y2="935.0"/><line x1="1839.0" y1="946.0" x2="1813.0" y2="946.0"/><line x1="1826.0" y1="1173.0" x2="1840.0" y2="1203.0"/><line x1="1826.0" y1="1173.0" x2="1812.0" y2="1203.0"/><line x1="1826.0" y1="1173.0" x2="1826.0" y2="1203.0"/><circle cx="1826.0" cy="1163.0" r="7" fill="#ffffff"/></g>
+  <rect x="1779" y="1043" width="94" height="30" fill="#ffffff"/>
+  <text x="1826" y="1066" font-size="24" fill="#111111" text-anchor="middle">agrupa</text>
+</svg>
