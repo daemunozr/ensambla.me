@@ -84,7 +84,7 @@
   <path class="flecha" d="M445 858 V898"/>
   <rect x="70" y="900" width="750" height="60" rx="30" fill="#fdf2e3" stroke="#b45309" stroke-width="2"/>
   <text class="nombre" x="445" y="925" text-anchor="middle">MariaDB 11.8 (carpeta database/, puerto 3307)</text>
-  <text class="detalle" x="445" y="946" text-anchor="middle">Tablas categorias, productos, usuarios, boletas y detalles_boleta</text>
+  <text class="detalle" x="445" y="946" text-anchor="middle">Tablas categorias, productos, comunas, usuarios, sesiones, boletas y detalles_boleta</text>
 
   <!-- Vuelta -->
   <path class="vuelta" d="M820 930 H880 V77 H822"/>

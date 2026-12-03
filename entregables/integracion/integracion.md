@@ -740,8 +740,8 @@ los `CHECK` y las claves foráneas reales) se comprobó a mano contra MariaDB 11
 | `SwaggerTest` | 26 | Arranca la aplicación con H2: toda ruta documentada, el 403 declarado solo donde un Logística o un Cliente reales lo reciben, las 78 comunas de la carga inicial, 404 por comuna inexistente, 400 por enteros con decimales o que desbordan y por un SKU inválido, 405, 415 y 406 con el formato de la API, y el CORS por defecto (Docker y Vite sí; otros orígenes, aunque sean locales, no) |
 | `ValidadorRunTest` | 7 | Dígito verificador del RUN (módulo 11) |
 
-**Frontend: 881 pruebas en 90 archivos, todas en verde** (`cd frontend && npm run test:run`, Vitest y
-Testing Library; corrida del 29-11-2026). Las páginas se prueban contra `src/testing/apiFalsa.js`, un
+**Frontend: 885 pruebas en 90 archivos, todas en verde** (`cd frontend && npm run test:run`, Vitest y
+Testing Library; corrida del 02-12-2026). Las páginas se prueban contra `src/testing/apiFalsa.js`, un
 `fetch` simulado con los mismos endpoints, permisos y errores que el backend (401, 403, 409, stock,
 boletas por cuenta). Así cada prueba recorre el camino real de la integración: página, contexto, datos,
 adaptador y cliente HTTP. `services/api.test.js` prueba además el cliente HTTP: cabecera del token,
@@ -897,7 +897,7 @@ completo en Docker (tienda en `:8081`, API en `:8080`, MariaDB), sobre la base r
 La API expone el CRUD de categorías, productos y usuarios, la compra y la consulta de boletas, la lista de
 comunas y la autenticación con sesión revocable, todo versionado en `/api/v1` y documentado en Swagger. El frontend la consume a través de
 una sola capa de servicios que agrega el token, renueva la sesión y convierte los errores, y guarda los
-datos en memoria para que la navegación no dependa de la red. Las 232 pruebas del backend, las 881 del
+datos en memoria para que la navegación no dependa de la red. Las 232 pruebas del backend, las 885 del
 frontend y las 56 peticiones de la sección 7.2 confirman que la comunicación funciona, incluidos los
 casos de error.
 

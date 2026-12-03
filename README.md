@@ -3,7 +3,7 @@
 Tienda online de componentes de PC con asistente de armado guiado por compatibilidad.
 Frontend React + Vite que consume una API REST Spring Boot con MariaDB (sección 11).
 Duoc UC · DSY1104 Desarrollo Fullstack II · Evaluación 3.
-ERS rev. 4.1 (29-11-2026), Daniel Muñoz. La versión formal IEEE 830 (`ERS - Ensambla.me.docx`, en la raíz) es
+ERS rev. 4.2 (02-12-2026), Daniel Muñoz. La versión formal IEEE 830 (`ERS - Ensambla.me.docx`, en la raíz) es
 un entregable aparte (sección 12.1).
 
 ## Índice
@@ -375,8 +375,8 @@ cada campo.
 
 ## 6. Requisitos funcionales
 
-El código cita los criterios como `RF-xx CAn`. RF-16 está retirado y RF-17 a RF-27 son de la
-Entrega II. Los archivos van relativos a `src/`.
+El código cita los criterios como `RF-xx CAn`. RF-16 está retirado, RF-17 a RF-27 son de la
+Entrega II y RF-28 es de la Entrega III. Los archivos van relativos a `src/` (los de RF-28, al repositorio).
 
 **RF-01 Registrar usuario** · Cliente · `pages/Registro.jsx`, `utils/validaciones.js`
 1. Sin un campo requerido no se envía y se marca cada faltante.
@@ -390,6 +390,8 @@ Entrega II. Los archivos van relativos a `src/`.
    Cliente → tienda; Administrador → panel; Logístico → RF-12.
 2. Dominio inválido o contraseña fuera de 4–10 da error. Sin coincidencia: «correo o contraseña
    incorrectos».
+3. La sesión se guarda en `sessionStorage`: se mantiene al recargar la página y termina al cerrar
+   sesión o la pestaña.
 
 **RF-03 Catálogo** · Cliente · `pages/Inicio.jsx`, `pages/Productos.jsx`, `components/RejillaProductos.jsx`, `components/TarjetaProducto.jsx`
 Una tarjeta (imagen, nombre, categoría, precio en CLP) por producto, generada desde los datos. Sin
@@ -416,7 +418,8 @@ Invariante: las unidades de un SKU en el carrito (sueltas y armados) nunca super
 Orden: CPU → placa → RAM → almacenamiento → fuente → gabinete → refrigeración → GPU →
 periféricos. Modos *completo* y *módulos*. El filtrado sale de la tabla estática `Compatibilidad`.
 1. Una categoría a la vez; la siguiente lista solo los admisibles del componente elegido.
-2. En módulos se puede finalizar antes; en completo, recorrer todo agrega el conjunto.
+2. En módulos se pueden omitir categorías y finalizar antes (la opción marcada cuenta aunque no se
+   haya pulsado «Continuar»); en completo, recorrer todo agrega el conjunto.
 3. En el carrito el armado es un grupo con detalle y precio igual a la suma.
 4. Un componente sin stock aparece «sin stock» y no se elige; si al finalizar falta stock (RF-05)
    no se agrega y se nombran los faltantes.
@@ -536,6 +539,13 @@ Periodo con fechas inclusivas (rango invertido se avisa). Resume órdenes, ingre
 unidades y ticket promedio; ventas por mes y categoría; top 5 de productos y de clientes (un
 invitado se agrupa por correo); inventario valorizado a precio de lista y productos críticos.
 
+**RF-28 API REST** · todos · `backend/src/main/java/cl/duoc/ensamblame/controller/`, `config/OpenApiConfig`
+1. Las rutas cuelgan de `/api/v1/`. Categorías, productos y usuarios tienen lectura, creación, edición y
+   eliminación; las boletas solo se registran y se consultan.
+2. Cada ruta exige el rol que le corresponde y todos los errores comparten un formato.
+3. Swagger UI y la especificación OpenAPI documentan cada operación con su rol y sus respuestas
+   ([11.4](#114-endpoints)).
+
 ## 7. Requisitos no funcionales
 
 **RNF-01 Rendimiento** · `vite.config.js`, `main.jsx`: cada vista carga en < 2 s con `npm run dev` o
@@ -572,7 +582,8 @@ catálogo: la lectura se repite sin token.
 4. `npm run lint` termina sin errores.
 
 **RNF-06 Portabilidad** · `package.json`, `vite.config.js`: funciona en Chrome, Firefox y Edge
-actuales con `npm run dev` o desde `dist/`; sin scroll horizontal en escritorio, tablet ni móvil.
+actuales con `npm run dev` o desde `dist/`; la página no se desplaza horizontalmente en escritorio,
+tablet ni móvil (las tablas anchas se desplazan dentro de su recuadro).
 
 **RNF-07 Repositorio**: GitHub público sin credenciales, commits descriptivos en español (los más antiguos
 son más escuetos), README con la ejecución local ([§1](#1-ejecución)), `.zip` armado desde el último commit
@@ -585,7 +596,7 @@ Catálogo, ofertas, armado y carrito llevan la barra de categorías. El home del
 indicadores (productos, críticos, usuarios, órdenes) y accesos a cada mantenedor.
 
 **RNF-09 Calidad y pruebas** · `src/**/*.test.js(x)`, `vite.config.js`
-881 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
+885 pruebas en 90 archivos (Vitest y Testing Library, junto al archivo que prueban) que cubren
 renderizado, props, estado y eventos, con mocks (`vi.fn`, `vi.spyOn`, `vi.mock`). `npm run coverage`
 llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `creditos.js` y `testing/`).
 
@@ -594,6 +605,7 @@ llega al 99 % de las sentencias de `src/` (excluye `main.jsx`, `semillas.js`, `c
 - Persistir el carrito entre dispositivos: sigue en `localStorage` del navegador.
 - Pasarela de pago real y estados del pedido (preparación, despacho, entrega).
 - Recuperación de contraseña y verificación de correo.
+- Guardar o enviar los mensajes del formulario de contacto (RF-08): la interfaz solo los valida y confirma.
 - Motor de compatibilidad real (socket, tipo de RAM, formato, potencia).
 - Pruebas de extremo a extremo automatizadas (Playwright o Cypress): se hicieron a mano en Chrome
   ([10](#pruebas-de-extremo-a-extremo-manuales)).
@@ -678,12 +690,12 @@ páginas recorren el camino real (servicios, adaptadores y cliente HTTP) sin red
 
 | Grupo                                    | Archivos | Pruebas |
 |------------------------------------------|---------:|--------:|
-| Lógica y utilidades (`logic/`, `utils/`) |       13 |     223 |
+| Lógica y utilidades (`logic/`, `utils/`) |       13 |     225 |
 | Datos, servicios, contextos y hooks      |       12 |     163 |
 | Componentes (incluido `layout/`)         |       27 |     149 |
-| Páginas, panel y flujos                  |       36 |     305 |
+| Páginas, panel y flujos                  |       36 |     307 |
 | Casos límite (`ramas*.test.jsx`)         |        2 |      41 |
-| **Total**                                |   **90** | **881** |
+| **Total**                                |   **90** | **885** |
 
 Todas en verde. Cobertura de `src/`: 99,4 % de sentencias, 98,2 % de ramas, 100 % de funciones y 99,8 % de
 líneas (se excluyen `main.jsx`, `semillas.js`, `creditos.js` y `testing/`). Las 232 pruebas del backend
@@ -989,7 +1001,7 @@ cómo).
 
 | Documento | Carpeta y comando | Estado |
 |---|---|---|
-| ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.1 (29-11-2026): comuna como tabla y sin regiones, sesión revocable, cifras de pruebas, y modelos lógico y físico nuevos (`entregables/ers/modelo-logico.svg`). Se edita a mano: no tiene generador |
+| ERS (IEEE 830) | `ERS - Ensambla.me.docx`, en la raíz | Rev. 4.2 (02-12-2026): RF-28 (API REST), sesión que se mantiene al recargar, visión general y correcciones. Desde la 4.1: comuna como tabla y sin regiones, sesión revocable, cifras de pruebas, y modelos lógico y físico nuevos (`entregables/ers/modelo-logico.svg`). Se edita a mano: no tiene generador |
 | APIs e Integración (Anexo 2) | `entregables/integracion/`, `./generar.sh` | Versión 1.1 (29-11-2026), con los 25 endpoints, la tabla `sesiones`, la rotación del token y las pruebas ejecutadas contra MariaDB. Incluye los 11 pantallazos tomados a mano el 29-11-2026 (la interfaz junto al panel «Red» y la consulta a MariaDB, `PANTALLAZOS.md`) |
 | Documentación de APIs (Anexo 3) | `entregables/apis/`, `./generar.py` | Versión 1.1 (29-11-2026), sobre la plantilla del curso, con los 25 endpoints (incluye `POST /auth/logout`) |
 | Manual de usuario (Anexo 4) | `entregables/manual/`, `./generar.sh` | Versión 1.1 (29-11-2026), con las 42 capturas automáticas tomadas de nuevo (sin regiones) y 25 endpoints, y el pantallazo de la terminal de Docker (`img/01-docker.png`), tomado a mano |
@@ -1309,7 +1321,7 @@ Revisión del backend, del frontend y de la base contra el Anexo 1 y la rúbrica
 | 6d | CORS por defecto: solo 5173, así que la tienda en Docker (8081) recibía 403 con la API levantada con `mvn spring-boot:run` | Baja | Origen 8081 en el valor por defecto | `53ac587` |
 | 6e | El rol de la interfaz no se actualizaba al renovar el token | Baja | `EVENTO_SESION_RENOVADA` (12.8) | `a3a02c5` |
 
-Hoy hay 232 pruebas del backend y 881 del frontend. Después de la tabla se corrigió que Swagger declarara un 403 en
+Hoy hay 232 pruebas del backend y 885 del frontend. Después de la tabla se corrigió que Swagger declarara un 403 en
 `GET` y `PUT /usuarios/me` y en la lectura de boletas, que cualquier rol con sesión usa y que por eso nunca lo recibe: ahora
 el 403 solo figura donde un rol queda fuera (ADMIN) y `SwaggerTest` lo contrasta con las respuestas reales. Los cuatro documentos de la sección 12.1 se regeneraron con estas correcciones; al hacerlo también
 se enmendó que el ERS y el manual dijeran que los datos persisten entre arranques (la API recrea las tablas en cada arranque). También se corrigió el README: la justificación de MariaDB (9), el reintento de conexión
