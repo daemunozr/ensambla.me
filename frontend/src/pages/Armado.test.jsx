@@ -167,6 +167,36 @@ describe("Armado", () => {
 			expect(carrito().map((l) => l.producto)).toEqual(["SSD-NVME-1TB"]);
 		});
 
+		it("«Finalizar aqui» incluye la opcion marcada aunque no se haya pulsado «Continuar»", async () => {
+			montar();
+			await clic("Armar por modulos");
+			const primero = await elegir();
+			const marcada = radios().find((r) => !r.disabled);
+			await userEvent.click(marcada);
+			const segundo = marcada.value;
+
+			await clic("Finalizar aqui");
+
+			expect(screen.getByText("Precio del conjunto (2 componentes)")).toBeInTheDocument();
+			await clic("Agregar el armado al carrito");
+			expect(carrito().map((l) => l.producto)).toEqual([primero, segundo]);
+		});
+
+		it("volver atras y finalizar sin cambiar nada conserva lo elegido despues", async () => {
+			montar();
+			await clic("Armar por modulos");
+			const primero = await elegir();
+			const segundo = await elegir();
+			await clic("Volver");
+			await clic("Volver");
+
+			await clic("Finalizar aqui");
+
+			expect(screen.getByText("Precio del conjunto (2 componentes)")).toBeInTheDocument();
+			await clic("Agregar el armado al carrito");
+			expect(carrito().map((l) => l.producto)).toEqual([primero, segundo]);
+		});
+
 		it("tras omitir una categoria se ofrece la siguiente completa, sin filtrar", async () => {
 			montar();
 			await clic("Armar por modulos");

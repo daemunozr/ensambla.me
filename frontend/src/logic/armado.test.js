@@ -47,6 +47,19 @@ describe("armadoReducer", () => {
 		expect(aplicar(estadoInicial(3), { tipo: "finalizar" }).indice).toBe(3);
 	});
 
+	it("finalizar registra el componente marcado en el paso actual", () => {
+		const base = aplicar(estadoInicial(3), registrar("cpu", "CPU-1"));
+		const estado = aplicar(base, { tipo: "finalizar", categoria: "placa", sku: "MB-1" });
+		expect(elegidos(estado).map((e) => e.sku)).toEqual(["CPU-1", "MB-1"]);
+		expect(estado.indice).toBe(3);
+	});
+
+	it("finalizar sobre un paso ya registrado, sin cambiarlo, conserva lo elegido despues", () => {
+		const base = aplicar(estadoInicial(3), registrar("cpu", "CPU-1"), registrar("placa", "MB-1"));
+		const estado = aplicar(base, { tipo: "volver" }, { tipo: "volver" }, { tipo: "finalizar", categoria: "cpu", sku: "CPU-1" });
+		expect(estado.elecciones).toEqual(base.elecciones);
+	});
+
 	it("seguir vuelve al primer paso sin elegir", () => {
 		const base = aplicar(estadoInicial(3), registrar("cpu", "CPU-1"), { tipo: "volver" });
 		expect(aplicar(base, { tipo: "seguir" }).indice).toBe(1);

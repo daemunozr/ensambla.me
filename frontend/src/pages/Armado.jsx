@@ -226,7 +226,11 @@ function PasoActual({ estado, despachar, categorias }) {
 						</button>
 					)}
 					{estado.modo === "modulos" && elegidos(estado).length > 0 && (
-						<button type="button" className="btn btn-success" onClick={() => despachar({ tipo: "finalizar" })}>
+						<button
+							type="button"
+							className="btn btn-success"
+							onClick={() => despachar({ tipo: "finalizar", categoria: categoria.codigo, sku: marcado })}
+						>
 							Finalizar aqui
 						</button>
 					)}

@@ -21,16 +21,18 @@ export const estadoInicial = (total) => ({
 
 export function armadoReducer(estado, accion) {
 	const avanzar = (elecciones) => ({ ...estado, elecciones, indice: Math.min(estado.indice + 1, estado.total) });
+	// Cambiar un componente invalida lo elegido despues, que pudo filtrarse con el.
+	const conComponente = () => {
+		const elecciones = estado.elecciones.slice(0, estado.indice);
+		elecciones[estado.indice] = { categoria: accion.categoria, sku: accion.sku };
+		return elecciones;
+	};
 
 	switch (accion.tipo) {
 		case "modo":
 			return { ...estadoInicial(estado.total), modo: accion.modo };
-		case "registrar": {
-			// Cambiar un componente invalida lo elegido despues, que pudo filtrarse con el.
-			const elecciones = estado.elecciones.slice(0, estado.indice);
-			elecciones[estado.indice] = { categoria: accion.categoria, sku: accion.sku };
-			return avanzar(elecciones);
-		}
+		case "registrar":
+			return avanzar(conComponente());
 		case "omitir": {
 			const elecciones = [...estado.elecciones];
 			elecciones[estado.indice] = { categoria: accion.categoria, sku: null };
@@ -38,8 +40,12 @@ export function armadoReducer(estado, accion) {
 		}
 		case "volver":
 			return { ...estado, indice: Math.max(0, estado.indice - 1) };
-		case "finalizar":
-			return { ...estado, indice: estado.total };
+		case "finalizar": {
+			// La opcion marcada cuenta aunque no se haya pulsado «Continuar». Si es la que ya estaba
+			// anotada no se toca nada, para conservar lo elegido en los pasos siguientes.
+			const cambia = accion.sku && accion.sku !== estado.elecciones[estado.indice]?.sku;
+			return { ...estado, elecciones: cambia ? conComponente() : estado.elecciones, indice: estado.total };
+		}
 		case "seguir":
 			return { ...estado, indice: estado.elecciones.length };
 		case "agregado":
